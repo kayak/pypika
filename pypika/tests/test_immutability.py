@@ -2,6 +2,7 @@ import unittest
 
 from pypika import (
     AliasedQuery,
+    Order,
     Query,
     Tables,
 )
@@ -30,6 +31,28 @@ class ImmutabilityTests(unittest.TestCase):
 
         self.assertIsNot(query_a, query_b)
         self.assertNotEqual(str(query_a), str(query_b))
+
+    def test_set_operation_branches_keep_their_own_operands(self):
+        a, b, c = (Query.from_(table).select("foo") for table in (self.table_a, self.table_b, self.table_c))
+        base = a.union(b)
+        combined = base.union_all(c)
+        common = base.intersect(c)
+
+        base_sql = '(SELECT "foo" FROM "a") UNION (SELECT "foo" FROM "b")'
+        self.assertEqual(base_sql, str(base))
+        self.assertEqual(base_sql + ' UNION ALL (SELECT "foo" FROM "c")', str(combined))
+        self.assertEqual(base_sql + ' INTERSECT (SELECT "foo" FROM "c")', str(common))
+
+    def test_set_operation_branches_keep_their_own_ordering(self):
+        a, b = (Query.from_(table).select("foo") for table in (self.table_a, self.table_b))
+        base = a.union_all(b)
+        lowest = base.orderby("foo", order=Order.asc).limit(1)
+        highest = base.orderby("foo", order=Order.desc).limit(1)
+
+        base_sql = '(SELECT "foo" FROM "a") UNION ALL (SELECT "foo" FROM "b")'
+        self.assertEqual(base_sql, str(base))
+        self.assertEqual(base_sql + ' ORDER BY "foo" ASC LIMIT 1', str(lowest))
+        self.assertEqual(base_sql + ' ORDER BY "foo" DESC LIMIT 1', str(highest))
 
     def test_join_return_new_query_instance(self):
         base = Query.from_(self.table_a).select(self.table_a.foo)
