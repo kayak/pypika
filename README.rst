@@ -471,6 +471,30 @@ the ``ON`` clause can be used with a criterion. To perform a join, ``...join()``
 followed immediately by ``...on(<criterion>)`` or ``...using(*field)``.
 
 
+Alias a subquery with ``as_()`` to use it as a derived table. Use the aliased
+query to reference its selected columns in the outer query.
+
+.. code-block:: python
+
+    from pypika import Query, Table
+
+    users = Table("users")
+    departments = Table("departments")
+    active_users = (
+        Query.from_(users)
+        .select(users.id, users.name)
+        .where(users.is_active == True)
+        .as_("active_users")
+    )
+
+    query = (
+        Query.from_(active_users)
+        .join(departments)
+        .on(active_users.id == departments.user_id)
+        .select(active_users.name, departments.dept_name)
+    )
+
+
 Join Types
 ~~~~~~~~~~
 
