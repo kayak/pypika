@@ -54,6 +54,7 @@ from pypika.dialects import (
     OracleQuery,
     PostgreSQLQuery,
     RedshiftQuery,
+    SnowflakeQuery,
     SQLLiteQuery,
     VerticaQuery,
 )
@@ -134,6 +135,7 @@ __all__ = (
     'OracleQuery',
     'PostgreSQLQuery',
     'RedshiftQuery',
+    'SnowflakeQuery',
     'SQLLiteQuery',
     'VerticaQuery',
     'DatePart',
