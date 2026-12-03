@@ -52,6 +52,27 @@ There is also a helper function ``pypika.CustomFunction`` which enables 1-line c
         DateDiff('day', customers.created_date, customers.updated_date)
     )
 
+When a SQL function accepts a variable number of arguments, build its wrapper
+for the number of arguments in that call. This Snowflake example flattens a
+sequence of key-value pairs. Pass keys as strings and values as table fields
+to render SQL string literals and column references, respectively.
+
+.. code-block:: python
+
+    from pypika import CustomFunction, Table
+    from pypika.dialects import SnowflakeQuery
+
+    sites = Table('sites').as_('s')
+    pairs = [('Name', sites.name), ('Latitude', sites.latitude)]
+    args = [arg for pair in pairs for arg in pair]
+    object_construct = CustomFunction('OBJECT_CONSTRUCT', [f'arg{i}' for i in range(len(args))])
+
+    query = SnowflakeQuery.from_(sites).select(object_construct(*args).as_('details'))
+
+.. code-block:: sql
+
+    SELECT OBJECT_CONSTRUCT('Name',s.name,'Latitude',s.latitude) "details" FROM sites "s"
+
 Similarly analytic functions can be defined by extending ``pypika.terms.AnalyticFunction``.
 
 .. code-block:: python
