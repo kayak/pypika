@@ -298,6 +298,21 @@ Filters such as IN and BETWEEN are also supported
 
     SELECT id,fname FROM customers WHERE age BETWEEN 18 AND 65 AND status IN ('new','active')
 
+Use ``ExistsCriterion`` with a subquery to select rows that have a match.
+Call ``negate()`` on the criterion to select rows without a match.
+
+.. code-block:: python
+
+    from pypika import Query, Table
+    from pypika.terms import ExistsCriterion
+
+    customers, orders = Table('customers'), Table('orders')
+    matching_orders = Query.from_(orders).select(1).where(orders.customer_id == customers.id)
+    query = Query.from_(customers).select(customers.id)
+
+    with_orders = query.where(ExistsCriterion(matching_orders))
+    without_orders = query.where(ExistsCriterion(matching_orders).negate())
+
 Filtering with complex criteria can be created using boolean symbols ``&``, ``|``, and ``^``.
 
 AND
