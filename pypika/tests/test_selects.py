@@ -227,6 +227,16 @@ class SelectTests(unittest.TestCase):
 
         self.assertEqual('SELECT "foo" FROM "abc" LIMIT 10 OFFSET 10', str(q1))
 
+    def test_postgresql_omits_mysql_index_hints(self):
+        q = PostgreSQLQuery.from_("abc").select("foo").force_index("egg").use_index("bacon")
+
+        self.assertEqual(q.get_sql(), 'SELECT "foo" FROM "abc"')
+
+    def test_mysql_keeps_index_hints(self):
+        q = MySQLQuery.from_("abc").select("foo").force_index("egg").use_index("bacon")
+
+        self.assertEqual(q.get_sql(), "SELECT `foo` FROM `abc` FORCE INDEX (`egg`) USE INDEX (`bacon`)")
+
     def test_select_with_force_index(self):
         q = Query.from_("abc").select("foo").force_index("egg")
 
