@@ -850,6 +850,23 @@ to Custom functions.
 
     SELECT id,fname,lname,DATE_DIFF('day',created_date,updated_date) FROM customers
 
+For PostgreSQL, use the same pattern to call ``date_trunc`` with a precision
+and a timestamp column:
+
+.. code-block:: python
+
+    from pypika import CustomFunction, PostgreSQLQuery, Table
+
+    events = Table('events')
+    DateTrunc = CustomFunction('DATE_TRUNC', ['precision', 'timestamp'])
+    q = PostgreSQLQuery.from_(events).select(
+        DateTrunc('day', events.created_at).as_('event_day')
+    )
+
+.. code-block:: sql
+
+    SELECT DATE_TRUNC('day',"created_at") "event_day" FROM "events"
+
 Case Statements
 """""""""""""""
 
