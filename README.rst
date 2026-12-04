@@ -1096,6 +1096,20 @@ PostgreSQL
     INSERT INTO "customers" VALUES (1,'Jane','Doe','jane@example.com') ON CONFLICT ("email") DO UPDATE SET "email"='bob@example.com'
 
 
+SQLite's ``SQLLiteQuery`` supports ``insert_or_replace()`` for SQLite's
+``INSERT OR REPLACE`` conflict behavior.
+
+.. code-block:: python
+
+    from pypika import SQLLiteQuery
+
+    q = SQLLiteQuery.into('settings').columns('key', 'value').insert_or_replace('mode', 'dark')
+
+.. code-block:: sql
+
+    INSERT OR REPLACE INTO "settings" ("key","value") VALUES ('mode','dark')
+
+
 Insert from a SELECT Sub-query
 """"""""""""""""""""""""""""""
 
