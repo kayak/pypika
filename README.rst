@@ -80,6 +80,17 @@ Alternatively, you can use the `Query.get_sql()` function:
     q.get_sql()
 
 
+Call ``distinct()`` to return only unique combinations of the selected columns:
+
+.. code-block:: python
+
+    q = Query.from_('customers').select('fname', 'lname').distinct()
+
+.. code-block:: sql
+
+    SELECT DISTINCT "fname","lname" FROM "customers"
+
+
 Tables, Columns, Schemas, and Databases
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
