@@ -1902,7 +1902,7 @@ class Interval(Term):
 
         else:
             # Create the whole expression but trim out the unnecessary fields
-            expr = "{years}-{months}-{days} {hours}:{minutes}:{seconds}.{microseconds}".format(
+            expr = "{years}-{months}-{days} {hours}:{minutes}:{seconds}.{microseconds:06d}".format(
                 years=getattr(self, "years", 0),
                 months=getattr(self, "months", 0),
                 days=getattr(self, "days", 0),

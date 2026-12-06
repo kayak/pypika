@@ -62,12 +62,12 @@ class AddIntervalMultipleUnitsTests(unittest.TestCase):
     def test_add_second_microsecond(self):
         c = dt + Interval(seconds=1, microseconds=1)
 
-        self.assertEqual("\"dt\"+INTERVAL '1.1 SECOND_MICROSECOND'", str(c))
+        self.assertEqual("\"dt\"+INTERVAL '1.000001 SECOND_MICROSECOND'", str(c))
 
     def test_add_minute_microsecond(self):
         c = dt + Interval(minutes=1, microseconds=1)
 
-        self.assertEqual("\"dt\"+INTERVAL '1:0.1 MINUTE_MICROSECOND'", str(c))
+        self.assertEqual("\"dt\"+INTERVAL '1:0.000001 MINUTE_MICROSECOND'", str(c))
 
     def test_add_minute_second(self):
         c = dt + Interval(minutes=1, seconds=1)
@@ -77,7 +77,7 @@ class AddIntervalMultipleUnitsTests(unittest.TestCase):
     def test_add_hour_microsecond(self):
         c = dt + Interval(hours=1, microseconds=1)
 
-        self.assertEqual("\"dt\"+INTERVAL '1:0:0.1 HOUR_MICROSECOND'", str(c))
+        self.assertEqual("\"dt\"+INTERVAL '1:0:0.000001 HOUR_MICROSECOND'", str(c))
 
     def test_add_hour_second(self):
         c = dt + Interval(hours=1, seconds=1)
@@ -92,7 +92,7 @@ class AddIntervalMultipleUnitsTests(unittest.TestCase):
     def test_add_day_microsecond(self):
         c = dt + Interval(days=1, microseconds=1)
 
-        self.assertEqual("\"dt\"+INTERVAL '1 0:0:0.1 DAY_MICROSECOND'", str(c))
+        self.assertEqual("\"dt\"+INTERVAL '1 0:0:0.000001 DAY_MICROSECOND'", str(c))
 
     def test_add_day_second(self):
         c = dt + Interval(days=1, seconds=1)
@@ -193,3 +193,23 @@ class TruncateTrailingZerosTests(unittest.TestCase):
         i = Interval(years=10, days=10)
 
         self.assertEqual("INTERVAL '10-0-10 YEAR_DAY'", str(i))
+
+
+class CompositeIntervalMicrosecondsTests(unittest.TestCase):
+    def test_fractional_seconds_keep_microsecond_precision(self):
+        for microseconds, fraction in [
+            (1, "000001"),
+            (10, "000010"),
+            (100, "000100"),
+            (1000, "001000"),
+            (10000, "010000"),
+            (100000, "100000"),
+            (123456, "123456"),
+        ]:
+            for seconds in (1, -1):
+                with self.subTest(microseconds=microseconds, seconds=seconds):
+                    interval = Interval(seconds=seconds, microseconds=microseconds)
+                    self.assertEqual(
+                        "INTERVAL '{}.{}' SECOND_MICROSECOND".format(seconds, fraction),
+                        interval.get_sql(dialect=Dialects.MYSQL),
+                    )
