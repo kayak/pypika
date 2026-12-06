@@ -5,6 +5,7 @@ from pypika import (
     Database,
     Table,
 )
+from pypika.utils import QueryException
 
 
 class ClickHouseQueryTests(TestCase):
@@ -27,6 +28,34 @@ class ClickHouseQueryTests(TestCase):
         t = Table('abc')
         query = ClickHouseQuery.from_(t).select(t.foo).final()
         self.assertEqual(str(query), 'SELECT "foo" FROM "abc" FINAL')
+
+    def test_replace_tables_in_table_membership(self):
+        events = Table("events")
+        archived_events = Table("archived_events")
+        selected = Table("selected_users", schema="analytics")
+        active = Table("active_users", schema="analytics")
+        for make_criterion, operator in ((events.user_id.isin, "IN"), (events.user_id.notin, "NOT IN")):
+            with self.subTest(operator=operator):
+                query = ClickHouseQuery.from_(events).select(events.user_id).where(make_criterion(selected))
+                original_sql = f'SELECT "user_id" FROM "events" WHERE "user_id" {operator} "analytics"."selected_users"'
+                self.assertEqual(original_sql, str(query))
+                self.assertEqual(
+                    f'SELECT "user_id" FROM "events" WHERE "user_id" {operator} "analytics"."active_users"',
+                    str(query.replace_table(selected, active)),
+                )
+                self.assertEqual(
+                    f'SELECT "user_id" FROM "archived_events" WHERE "user_id" {operator} "analytics"."selected_users"',
+                    str(query.replace_table(events, archived_events)),
+                )
+                self.assertEqual(original_sql, str(query))
+
+    def test_cannot_remove_table_from_membership(self):
+        events = Table("events")
+        selected = Table("selected_users")
+        query = ClickHouseQuery.from_(events).select(events.user_id).where(events.user_id.isin(selected))
+
+        with self.assertRaisesRegex(QueryException, "requires a replacement table"):
+            query.replace_table(selected, None)
 
 
 class ClickHouseDeleteTests(TestCase):
