@@ -1033,6 +1033,29 @@ Multiple rows of data can be inserted either by chaining the ``insert`` function
     q = Query.into(customers).insert((1, 'Jane', 'Doe', 'jane@example.com'),
                                      (2, 'John', 'Doe', 'john@example.com'))
 
+Return values from a PostgreSQL insert
+""""""""""""""""""""""""""""""""""""""
+
+Use the PostgreSQL dialect builder, ``PostgreSQLQuery``, to add a
+``RETURNING`` clause. For example, if PostgreSQL generates a customer ID,
+``.returning('id')`` asks PostgreSQL to return it when the statement runs.
+
+.. code-block:: python
+
+    from pypika import PostgreSQLQuery, Table
+
+    customers = Table('customers')
+    q = (
+        PostgreSQLQuery.into(customers)
+        .columns('email')
+        .insert('jane@example.com')
+        .returning('id')
+    )
+
+.. code-block:: sql
+
+    INSERT INTO "customers" ("email") VALUES ('jane@example.com') RETURNING "id"
+
 Insert with constraint violation handling
 """""""""""""""""""""""""""""""""""""""""
 
