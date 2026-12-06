@@ -1618,10 +1618,12 @@ class QueryBuilder(Selectable, Term):
         return f" LIMIT {self._limit}"
 
     def _set_sql(self, **kwargs: Any) -> str:
+        # MySQL permits assigning to columns on any table in a joined UPDATE.
+        qualify_target = self.dialect is Dialects.MYSQL and bool(self._joins)
         return " SET {set}".format(
             set=",".join(
                 "{field}={value}".format(
-                    field=field.get_sql(**dict(kwargs, with_namespace=False)), value=value.get_sql(**kwargs)
+                    field=field.get_sql(**dict(kwargs, with_namespace=qualify_target)), value=value.get_sql(**kwargs)
                 )
                 for field, value in self._updates
             )
