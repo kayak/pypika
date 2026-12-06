@@ -54,6 +54,11 @@ class Node:
 
 
 class Term(Node):
+    """Base class for SQL expressions such as fields, values, and functions.
+
+    Terms can carry an alias and render themselves as part of a query.
+    """
+
     is_aggregate = False
 
     def __init__(self, alias: str | None = None) -> None:
@@ -496,6 +501,12 @@ class Negative(Term):
 
 
 class ValueWrapper(Term):
+    """Wrap a Python value for use in a SQL expression.
+
+    A wrapped value renders as a literal or as a placeholder when the query
+    supplies a parameter collector.
+    """
+
     is_aggregate = None
 
     def __init__(self, value: Any, alias: str | None = None) -> None:
@@ -1229,6 +1240,11 @@ class BitwiseOrCriterion(Criterion):
 
 
 class NullCriterion(Criterion):
+    """Test whether an expression is SQL NULL.
+
+    Construct this criterion with :meth:`Term.isnull`.
+    """
+
     def __init__(self, term: Term, alias: str | None = None) -> None:
         super().__init__(alias)
         self.term = term
@@ -1269,6 +1285,12 @@ class NotNullCriterion(NullCriterion):
 
 
 class ComplexCriterion(BasicCriterion):
+    """Combine criteria using operators such as AND and OR.
+
+    When a nested criterion uses a different operator, render it in
+    parentheses to preserve the grouping of the Python expression.
+    """
+
     def get_sql(self, subcriterion: bool = False, **kwargs: Any) -> str:
         sql = "{left} {comparator} {right}".format(
             comparator=self.comparator.value,
