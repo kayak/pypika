@@ -846,6 +846,21 @@ There are several string operations and function wrappers included in |Brand|.  
     SELECT id,fname,lname FROM customers WHERE lname REGEX '^[abc][a-zA-Z]+&';
 
 
+With ``PostgreSQLQuery``, both ``.regex()`` and ``.regexp()`` use PostgreSQL's
+case-sensitive regular expression match operator ``~``.
+
+.. code-block:: python
+
+    from pypika import PostgreSQLQuery, Table
+
+    customers = Table("customers")
+    q = PostgreSQLQuery.from_(customers).select(customers.lname).where(customers.lname.regexp(r"^Mc"))
+
+.. code-block:: sql
+
+    SELECT "lname" FROM "customers" WHERE "lname" ~ '^Mc'
+
+
 .. code-block:: python
 
     from pypika import functions as fn
