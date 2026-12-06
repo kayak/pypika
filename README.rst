@@ -976,6 +976,28 @@ You can use as much as `.with_()` as you want.
     WITH an_alias AS (SELECT * FROM "customers") SELECT * FROM an_alias
 
 
+Set ``recursive=True`` to generate ``WITH RECURSIVE`` in dialects that support
+it. Use ``columns`` to name the CTE's output columns explicitly. If a query has
+several CTEs, setting ``recursive=True`` on any one of them sets the keyword on
+the shared ``WITH`` clause.
+
+.. code-block:: python
+
+    from pypika import AliasedQuery, PostgreSQLQuery
+
+    numbers = AliasedQuery("numbers")
+    seed = PostgreSQLQuery.select(1)
+    step = PostgreSQLQuery.from_(numbers).select(numbers.n + 1).where(numbers.n < 3)
+    query = (
+        PostgreSQLQuery.with_(
+            seed.union_all(step), "numbers", recursive=True, columns=("n",)
+        )
+        .from_(numbers)
+        .select(numbers.n)
+        .orderby(numbers.n)
+    )
+
+
 Inserting Data
 ^^^^^^^^^^^^^^
 

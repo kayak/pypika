@@ -1393,6 +1393,44 @@ class SubqueryTests(unittest.TestCase):
             str(test_query),
         )
 
+    def test_recursive_with(self):
+        numbers = AliasedQuery("numbers")
+        seed = PostgreSQLQuery.select(1)
+        step = PostgreSQLQuery.from_(numbers).select(numbers.n + 1).where(numbers.n < 3)
+        query = (
+            PostgreSQLQuery.with_(seed.union_all(step), "numbers", recursive=True, columns=("n",))
+            .from_(numbers)
+            .select(numbers.n)
+        )
+
+        self.assertEqual(
+            'WITH RECURSIVE numbers("n") AS ((SELECT 1) UNION ALL '
+            '(SELECT "numbers"."n"+1 FROM numbers WHERE "numbers"."n"<3)) '
+            'SELECT "numbers"."n" FROM numbers',
+            str(query),
+        )
+
+    def test_recursive_with_can_follow_an_ordinary_cte(self):
+        ordinary = Query.with_(Query.select(1), "first")
+        columns = ["value"]
+        recursive = ordinary.with_(Query.select(2), "second", recursive=True, columns=columns).select(3)
+        columns.append("later")
+
+        self.assertEqual("WITH first AS (SELECT 1) SELECT 3", str(ordinary.select(3)))
+        self.assertEqual(
+            "WITH RECURSIVE first AS (SELECT 1) ,second(value) AS (SELECT 2) SELECT 3",
+            recursive.get_sql(quote_char=None),
+        )
+
+    def test_ordinary_with_can_name_output_columns(self):
+        query = (
+            MySQLQuery.with_(MySQLQuery.select(1), "first", columns=("order",))
+            .from_(AliasedQuery("first"))
+            .select("order")
+        )
+
+        self.assertEqual("WITH first(`order`) AS (SELECT 1) SELECT `first`.`order` FROM first", str(query))
+
     def test_join_with_with(self):
         sub_query = Query.from_(self.table_efg).select("fizz")
         test_query = (
