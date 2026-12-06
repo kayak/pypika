@@ -665,6 +665,24 @@ class _SetOperation(Selectable, Term):
     def __str__(self) -> str:
         return self.get_sql()
 
+    @staticmethod
+    def _countable_selects(query: QueryBuilder | _SetOperation) -> list[Term] | None:
+        """
+        Returns the select terms whose number a set operation compares, or None when they include a wildcard,
+        because a wildcard expands to an unknown number of columns. A nested set operation is represented by its
+        first operand without a wildcard.
+        """
+        if isinstance(query, _SetOperation):
+            for operand in [query.base_query, *(operand for _, operand in query._set_operation)]:
+                selects = _SetOperation._countable_selects(operand)
+                if selects is not None:
+                    return selects
+            return None
+
+        if any(isinstance(select, (Star, _StarWithExclusions)) for select in query._selects):
+            return None
+        return query._selects
+
     def get_sql(self, with_alias: bool = False, subquery: bool = False, **kwargs: Any) -> str:
         set_operation_template = " {type} {query_string}"
 
@@ -675,6 +693,10 @@ class _SetOperation(Selectable, Term):
 
         base_querystring = self.base_query.get_sql(subquery=self.base_query.wrap_set_operation_queries, **kwargs)
 
+        # Every operand is compared with the first one whose columns can be counted
+        reference_selects = self._countable_selects(self.base_query)
+        reference_querystring = base_querystring
+
         querystring = base_querystring
         for set_operation, set_operation_query in self._set_operation:
             # A nested set operation is always parenthesised so that it keeps its grouping
@@ -683,16 +705,15 @@ class _SetOperation(Selectable, Term):
                 **kwargs,
             )
 
-            set_operation_selects = (
-                set_operation_query.base_query._selects
-                if isinstance(set_operation_query, _SetOperation)
-                else set_operation_query._selects
-            )
-            if len(self.base_query._selects) != len(set_operation_selects):
+            set_operation_selects = self._countable_selects(set_operation_query)
+            if reference_selects is None:
+                reference_selects = set_operation_selects
+                reference_querystring = set_operation_querystring
+            elif set_operation_selects is not None and len(reference_selects) != len(set_operation_selects):
                 raise SetOperationException(
                     "Queries must have an equal number of select statements in a set operation."
                     "\n\nMain Query:\n{query1}\n\nSet Operations Query:\n{query2}".format(
-                        query1=base_querystring, query2=set_operation_querystring
+                        query1=reference_querystring, query2=set_operation_querystring
                     )
                 )
 
