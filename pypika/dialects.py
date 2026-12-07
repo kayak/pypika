@@ -172,6 +172,15 @@ class MySQLQueryBuilder(QueryBuilder):
     def _on_duplicate_key_ignore_sql(self) -> str:
         return " ON DUPLICATE KEY IGNORE"
 
+    def _delete_sql(self, **kwargs: Any) -> str:
+        # A joined DELETE must name the table to delete from, by its alias if it has one.
+        target = self._from[0] if self._joins and self._from else None
+        if not isinstance(target, Table):
+            return "DELETE"
+        if target.alias:
+            return "DELETE " + format_quotes(target.alias, kwargs.get("quote_char"))
+        return "DELETE " + target.get_sql(**kwargs)
+
     @builder
     def modifier(self, value: str) -> None:
         """
