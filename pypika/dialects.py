@@ -433,6 +433,7 @@ class PostgreSQLQueryBuilder(QueryBuilder):
 
         self._distinct_on = []
 
+        self._row_lock_strength = "UPDATE"
         self._for_update_nowait = False
         self._for_update_skip_locked = False
         self._for_update_of = set()
@@ -459,6 +460,23 @@ class PostgreSQLQueryBuilder(QueryBuilder):
 
     @builder
     def for_update(self, nowait: bool = False, skip_locked: bool = False, of: tuple[str, ...] = ()) -> QueryBuilder:
+        self._set_row_lock("UPDATE", nowait, skip_locked, of)
+
+    @builder
+    def for_share(self, nowait: bool = False, skip_locked: bool = False, of: tuple[str, ...] = ()) -> None:
+        """Lock rows selected from PostgreSQL tables with ``FOR SHARE``.
+
+        Optionally target specific tables with ``of``, fail immediately with
+        ``nowait``, or skip locked rows with ``skip_locked``.
+
+        >>> q = PostgreSQLQuery.from_("jobs").select("id").for_share(of=("jobs",), nowait=True)
+        >>> str(q)
+        'SELECT "id" FROM "jobs" FOR SHARE OF "jobs" NOWAIT'
+        """
+        self._set_row_lock("SHARE", nowait, skip_locked, of)
+
+    def _set_row_lock(self, strength: str, nowait: bool, skip_locked: bool, of: tuple[str, ...]) -> None:
+        self._row_lock_strength = strength
         self._for_update = True
         self._for_update_skip_locked = skip_locked
         self._for_update_nowait = nowait
@@ -563,7 +581,7 @@ class PostgreSQLQueryBuilder(QueryBuilder):
 
     def _for_update_sql(self, **kwargs) -> str:
         if self._for_update:
-            for_update = ' FOR UPDATE'
+            for_update = f" FOR {self._row_lock_strength}"
             if self._for_update_of:
                 for_update += f' OF {", ".join([Table(item).get_sql(**kwargs) for item in self._for_update_of])}'
             if self._for_update_nowait:

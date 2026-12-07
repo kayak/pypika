@@ -35,6 +35,28 @@ class UpdateTests(unittest.TestCase):
 
         self.assertEqual("INSERT INTO `abc` VALUES (1,[1,'a',true])", str(q))
 
+    def test_joined_update_qualifies_assignment_targets(self):
+        members = Table("members")
+        contacts = Table("contacts")
+        q = (
+            MySQLQuery.update(members)
+            .join(contacts)
+            .on(members.contact_id == contacts.id)
+            .set(members.active, contacts.active)
+            .set(contacts.reviewed, True)
+        )
+
+        self.assertEqual(
+            "UPDATE `members` JOIN `contacts` ON `members`.`contact_id`=`contacts`.`id` "
+            "SET `members`.`active`=`contacts`.`active`,`contacts`.`reviewed`=true",
+            str(q),
+        )
+
+    def test_single_table_update_leaves_assignment_unqualified(self):
+        q = MySQLQuery.update(self.table_abc).set(self.table_abc.active, True)
+
+        self.assertEqual("UPDATE `abc` SET `active`=true", str(q))
+
     def test_on_duplicate_key_ignore_update(self):
         q = MySQLQuery.into("abc").insert(1, [1, "a", True]).on_duplicate_key_ignore()
 

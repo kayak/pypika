@@ -1080,6 +1080,21 @@ class OrderByTests(unittest.TestCase):
 
         self.assertEqual('SELECT "foo" FROM "abc" ORDER BY "foo" DESC', str(q))
 
+    def test_orderby_explicit_null_placement(self):
+        q = Query.from_(self.t).select("score")
+
+        for order, clause in (
+            (Order.asc_nulls_first, "ASC NULLS FIRST"),
+            (Order.asc_nulls_last, "ASC NULLS LAST"),
+            (Order.desc_nulls_first, "DESC NULLS FIRST"),
+            (Order.desc_nulls_last, "DESC NULLS LAST"),
+        ):
+            with self.subTest(order=order):
+                self.assertEqual(
+                    f'SELECT "score" FROM "abc" ORDER BY "score" {clause},"id" ASC',
+                    str(q.orderby("score", order=order).orderby("id", order=Order.asc)),
+                )
+
     def test_orderby_no_alias(self):
         bar = self.t.bar.as_("bar01")
         q = Query.from_(self.t).select(fn.Sum(self.t.foo), bar).orderby(bar)
