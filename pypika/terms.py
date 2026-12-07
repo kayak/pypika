@@ -1025,8 +1025,11 @@ class BasicCriterion(Criterion):
 
     def get_sql(self, quote_char: str = '"', with_alias: bool = False, **kwargs: Any) -> str:
         kwargs["subcriterion"] = True
+        comparator = self.comparator.value
+        if kwargs.get("dialect") == Dialects.POSTGRESQL and self.comparator in (Matching.regex, Matching.regexp):
+            comparator = " ~ "
         sql = "{left}{comparator}{right}".format(
-            comparator=self.comparator.value,
+            comparator=comparator,
             left=self.left.get_sql(quote_char=quote_char, **kwargs),
             right=self.right.get_sql(quote_char=quote_char, **kwargs),
         )

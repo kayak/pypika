@@ -8,7 +8,7 @@ from pypika import (
     QueryException,
     Table,
 )
-from pypika.dialects import PostgreSQLQuery
+from pypika.dialects import MySQLQuery, PostgreSQLQuery
 
 
 class InsertTests(unittest.TestCase):
@@ -255,6 +255,31 @@ class RowLockTests(unittest.TestCase):
         self.assertEqual('SELECT "id" FROM "jobs" FOR SHARE', str(query.for_share()))
         self.assertEqual('SELECT "id" FROM "jobs" FOR UPDATE', str(query.for_share().for_update()))
         self.assertEqual('SELECT "id" FROM "jobs" FOR UPDATE NOWAIT', str(query))
+
+
+class RegexPredicateTests(unittest.TestCase):
+    def test_postgresql_renders_boolean_posix_operators(self):
+        users = Table("users")
+        query = PostgreSQLQuery.from_(users).select(users.name)
+        for method in ("regex", "regexp"):
+            with self.subTest(method=method):
+                criterion = getattr(users.name, method)("^a")
+                self.assertEqual(
+                    """SELECT "name" FROM "users" WHERE "name" ~ '^a'""",
+                    str(query.where(criterion)),
+                )
+
+    def test_reusing_regex_predicate_respects_each_dialect(self):
+        users = Table("users")
+        criterion = users.name.regexp("^a")
+        self.assertEqual(
+            """SELECT "name" FROM "users" WHERE "name" ~ '^a'""",
+            str(PostgreSQLQuery.from_(users).select(users.name).where(criterion)),
+        )
+        self.assertEqual(
+            """SELECT `name` FROM `users` WHERE `name` REGEXP '^a'""",
+            str(MySQLQuery.from_(users).select(users.name).where(criterion)),
+        )
 
 
 class ReturningClauseTests(unittest.TestCase):
