@@ -177,6 +177,20 @@ This results in the following SQL:
 
     SELECT "id","fname","lname","phone" FROM "customers" ORDER BY "id" DESC
 
+For SQL dialects that support explicit null ordering, use
+``Order.asc_nulls_first``, ``Order.asc_nulls_last``, ``Order.desc_nulls_first``,
+or ``Order.desc_nulls_last``. Each option sets the direction and null
+placement for the fields passed to that ``orderby()`` call.
+
+.. code-block:: python
+
+    Query.from_('customers').select('id', 'lname').orderby('lname', order=Order.asc_nulls_last)
+
+.. code-block:: sql
+
+    SELECT "id","lname" FROM "customers" ORDER BY "lname" ASC NULLS LAST
+
+
 Arithmetic
 """"""""""
 
