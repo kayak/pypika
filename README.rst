@@ -67,6 +67,19 @@ strings.  For more sophisticated queries a ``pypika.Table`` must be used.
 
     q = Query.from_('customers').select('id', 'fname', 'lname', 'phone')
 
+The generic builder uses double quotes for identifiers by default. Pass
+``quote_char`` to ``get_sql()`` to choose another identifier delimiter for
+that rendering:
+
+.. code-block:: python
+
+    query = Query.from_('customers').select('id')
+    query.get_sql(quote_char='`')
+
+.. code-block:: sql
+
+    SELECT `id` FROM `customers`
+
 To convert the query into raw SQL, it can be cast to a string.
 
 .. code-block:: python
