@@ -230,6 +230,33 @@ class ArrayTests(unittest.TestCase):
         self.assertEqual(str(q), 'SELECT ARRAY["col"] "different_name" FROM "tb"')
 
 
+class RowLockTests(unittest.TestCase):
+    def test_for_share_locks_selected_rows(self):
+        query = PostgreSQLQuery.from_("jobs").select("id").limit(1)
+
+        self.assertEqual('SELECT "id" FROM "jobs" LIMIT 1 FOR SHARE', str(query.for_share()))
+        self.assertEqual('SELECT "id" FROM "jobs" LIMIT 1', str(query))
+
+    def test_for_share_supports_target_and_wait_options(self):
+        query = PostgreSQLQuery.from_("jobs").select("id")
+
+        self.assertEqual(
+            'SELECT "id" FROM "jobs" FOR SHARE OF "jobs" NOWAIT',
+            str(query.for_share(of=("jobs",), nowait=True)),
+        )
+        self.assertEqual(
+            'SELECT "id" FROM "jobs" FOR SHARE SKIP LOCKED',
+            str(query.for_share(skip_locked=True)),
+        )
+
+    def test_last_lock_selection_replaces_strength_and_options(self):
+        query = PostgreSQLQuery.from_("jobs").select("id").for_update(nowait=True)
+
+        self.assertEqual('SELECT "id" FROM "jobs" FOR SHARE', str(query.for_share()))
+        self.assertEqual('SELECT "id" FROM "jobs" FOR UPDATE', str(query.for_share().for_update()))
+        self.assertEqual('SELECT "id" FROM "jobs" FOR UPDATE NOWAIT', str(query))
+
+
 class ReturningClauseTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
