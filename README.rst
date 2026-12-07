@@ -1743,6 +1743,24 @@ ClickHouse-Specific Features
 
 |Brand| provides several ClickHouse-specific query features through the ``ClickHouseQuery`` class.
 
+Table membership
+""""""""""""""""
+
+ClickHouse accepts a table name on the right side of ``IN`` or ``NOT IN``.
+Pass a ``Table`` to ``isin()`` or ``notin()`` to use that form.
+
+.. code-block:: python
+
+    from pypika import ClickHouseQuery, Table
+
+    events = Table("events")
+    selected_users = Table("selected_users")
+    query = ClickHouseQuery.from_(events).select(events.user_id).where(events.user_id.isin(selected_users))
+
+.. code-block:: sql
+
+    SELECT "user_id" FROM "events" WHERE "user_id" IN "selected_users"
+
 FINAL
 """""
 
