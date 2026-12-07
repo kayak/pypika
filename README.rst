@@ -1003,6 +1003,28 @@ You can use as much as `.with_()` as you want.
     WITH an_alias AS (SELECT * FROM "customers") SELECT * FROM an_alias
 
 
+With SQLite, put the CTE on the first query and set
+``wrap_set_operation_queries=False`` so the generated ``WITH`` clause sits
+before the whole ``UNION ALL``. Both sides can then reference the CTE.
+
+.. code-block:: python
+
+    from pypika import AliasedQuery, Query, Table
+
+    customers = Table('customers')
+    selected = AliasedQuery('selected')
+    customer_ids = Query.from_(customers).select(customers.id)
+
+    first = (
+        Query.with_(customer_ids, 'selected', wrap_set_operation_queries=False)
+        .from_(selected)
+        .select('id')
+        .where(selected.id < 100)
+    )
+    second = Query.from_(selected).select('id').where(selected.id >= 100)
+    query = first.union_all(second)
+
+
 Inserting Data
 ^^^^^^^^^^^^^^
 
