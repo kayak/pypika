@@ -85,6 +85,34 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual("UPDATE `abc` SET `foo`='bar\\\\'", str(q))
 
 
+class DeleteTests(unittest.TestCase):
+    def test_single_table_delete(self):
+        abc = Table("abc").as_("a")
+        q = MySQLQuery.from_(abc).where(abc.id == 1).delete()
+
+        self.assertEqual("DELETE FROM `abc` `a` WHERE `a`.`id`=1", str(q))
+
+    def test_joined_delete_names_target_table(self):
+        t1, t2 = Table("t1"), Table("t2")
+        q = MySQLQuery.from_(t1).join(t2).on(t2.id == t1.t2_id).where(t2.flag == 1).delete()
+
+        self.assertEqual(
+            "DELETE `t1` FROM `t1` JOIN `t2` ON `t2`.`id`=`t1`.`t2_id` WHERE `t2`.`flag`=1",
+            str(q),
+        )
+
+    def test_joined_delete_names_target_by_alias(self):
+        customers, orders = Table("customers").as_("c"), Table("orders")
+        q = MySQLQuery.from_(customers).left_join(orders).on(orders.customer_id == customers.id)
+        q = q.where(orders.id.isnull()).delete()
+
+        self.assertEqual(
+            "DELETE `c` FROM `customers` `c` LEFT JOIN `orders` ON `orders`.`customer_id`=`c`.`id` "
+            "WHERE `orders`.`id` IS NULL",
+            str(q),
+        )
+
+
 class LoadCSVTests(unittest.TestCase):
     table_abc = Table("abc")
 
