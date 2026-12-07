@@ -67,6 +67,19 @@ strings.  For more sophisticated queries a ``pypika.Table`` must be used.
 
     q = Query.from_('customers').select('id', 'fname', 'lname', 'phone')
 
+The generic builder uses double quotes for identifiers by default. Pass
+``quote_char`` to ``get_sql()`` to choose another identifier delimiter for
+that rendering:
+
+.. code-block:: python
+
+    query = Query.from_('customers').select('id')
+    query.get_sql(quote_char='`')
+
+.. code-block:: sql
+
+    SELECT `id` FROM `customers`
+
 To convert the query into raw SQL, it can be cast to a string.
 
 .. code-block:: python
@@ -104,6 +117,20 @@ referenced as attributes on instances of ``pypika.Table``.
 
     customers = Table('customers')
     q = Query.from_(customers).select(customers.id, customers.fname, customers.lname, customers.phone)
+
+To alias an existing column in the result, call ``.as_()`` on the field:
+
+.. code-block:: python
+
+    q = Query.from_(customers).select(customers.fname.as_('first_name'))
+
+.. code-block:: sql
+
+    SELECT "fname" "first_name" FROM "customers"
+
+Use ``Field('fname', alias='first_name')`` when constructing a field by name.
+The first argument to ``Field`` is the column name, so pass a string there
+and use ``.as_()`` when you already have a field such as ``customers.fname``.
 
 The table can also be created via class-style:
 
@@ -176,6 +203,20 @@ This results in the following SQL:
 .. code-block:: sql
 
     SELECT "id","fname","lname","phone" FROM "customers" ORDER BY "id" DESC
+
+For SQL dialects that support explicit null ordering, use
+``Order.asc_nulls_first``, ``Order.asc_nulls_last``, ``Order.desc_nulls_first``,
+or ``Order.desc_nulls_last``. Each option sets the direction and null
+placement for the fields passed to that ``orderby()`` call.
+
+.. code-block:: python
+
+    Query.from_('customers').select('id', 'lname').orderby('lname', order=Order.asc_nulls_last)
+
+.. code-block:: sql
+
+    SELECT "id","lname" FROM "customers" ORDER BY "lname" ASC NULLS LAST
+
 
 Arithmetic
 """"""""""
@@ -991,6 +1032,28 @@ You can use as much as `.with_()` as you want.
     WITH an_alias AS (SELECT * FROM "customers") SELECT * FROM an_alias
 
 
+With SQLite, put the CTE on the first query and set
+``wrap_set_operation_queries=False`` so the generated ``WITH`` clause sits
+before the whole ``UNION ALL``. Both sides can then reference the CTE.
+
+.. code-block:: python
+
+    from pypika import AliasedQuery, Query, Table
+
+    customers = Table('customers')
+    selected = AliasedQuery('selected')
+    customer_ids = Query.from_(customers).select(customers.id)
+
+    first = (
+        Query.with_(customer_ids, 'selected', wrap_set_operation_queries=False)
+        .from_(selected)
+        .select('id')
+        .where(selected.id < 100)
+    )
+    second = Query.from_(selected).select('id').where(selected.id >= 100)
+    query = first.union_all(second)
+
+
 Inserting Data
 ^^^^^^^^^^^^^^
 
@@ -1730,6 +1793,24 @@ ClickHouse-Specific Features
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 |Brand| provides several ClickHouse-specific query features through the ``ClickHouseQuery`` class.
+
+Table membership
+""""""""""""""""
+
+ClickHouse accepts a table name on the right side of ``IN`` or ``NOT IN``.
+Pass a ``Table`` to ``isin()`` or ``notin()`` to use that form.
+
+.. code-block:: python
+
+    from pypika import ClickHouseQuery, Table
+
+    events = Table("events")
+    selected_users = Table("selected_users")
+    query = ClickHouseQuery.from_(events).select(events.user_id).where(events.user_id.isin(selected_users))
+
+.. code-block:: sql
+
+    SELECT "user_id" FROM "events" WHERE "user_id" IN "selected_users"
 
 FINAL
 """""

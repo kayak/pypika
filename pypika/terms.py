@@ -30,6 +30,7 @@ if TYPE_CHECKING:
         from typing_extensions import Self
     else:
         from typing import Self
+    from pypika import queries
     from pypika.queries import QueryBuilder, Selectable, Table
 
 
@@ -257,12 +258,12 @@ class Term(Node):
     def all_(self) -> All:
         return All(self)
 
-    def isin(self, arg: list | tuple | set | frozenset | Term) -> ContainsCriterion:
+    def isin(self, arg: list | tuple | set | frozenset | Term | queries.Table) -> ContainsCriterion:
         if isinstance(arg, (list, tuple, set, frozenset)):
             return ContainsCriterion(self, Tuple(*[self.wrap_constant(value) for value in arg]))
         return ContainsCriterion(self, arg)
 
-    def notin(self, arg: list | tuple | set | frozenset | Term) -> ContainsCriterion:
+    def notin(self, arg: list | tuple | set | frozenset | Term | queries.Table) -> ContainsCriterion:
         return self.isin(arg).negate()
 
     def bin_regex(self, pattern: str) -> BasicCriterion:
@@ -1042,16 +1043,17 @@ class JSONCriterion(BasicCriterion, JSON):
 
 
 class ContainsCriterion(Criterion):
-    def __init__(self, term: Any, container: Term, alias: str | None = None) -> None:
+    def __init__(self, term: Any, container: Term | queries.Table, alias: str | None = None) -> None:
         """
         A wrapper for a "IN" criterion.  This wraps two parts, a term and a container.  The term is the part of the
-        expression that is checked for membership in the container.  The container can either be a list or a subquery.
+        expression that is checked for membership in the container. The container can be a list,
+        a subquery, or a table in dialects such as ClickHouse.
 
 
         :param term:
             The term to assert membership for within the container.
         :param container:
-            A list or subquery.
+            A list, subquery, or table.
         """
         super().__init__(alias)
         self.term = term
@@ -1079,8 +1081,15 @@ class ContainsCriterion(Criterion):
         :return:
             A copy of the criterion with the tables replaced.
         """
+        from pypika.queries import Table
+
         self.term = self.term.replace_table(current_table, new_table)
-        self.container = self.container.replace_table(current_table, new_table)
+        if not isinstance(self.container, Table):
+            self.container = self.container.replace_table(current_table, new_table)
+        elif self.container == current_table:
+            if new_table is None:
+                raise QueryException("A table used as the right operand of IN requires a replacement table")
+            self.container = new_table
 
     def get_sql(self, subquery: Any = None, **kwargs: Any) -> str:
         sql = "{term} {not_}IN {container}".format(
@@ -1905,7 +1914,7 @@ class Interval(Term):
 
         else:
             # Create the whole expression but trim out the unnecessary fields
-            expr = "{years}-{months}-{days} {hours}:{minutes}:{seconds}.{microseconds}".format(
+            expr = "{years}-{months}-{days} {hours}:{minutes}:{seconds}.{microseconds:06d}".format(
                 years=getattr(self, "years", 0),
                 months=getattr(self, "months", 0),
                 days=getattr(self, "days", 0),
