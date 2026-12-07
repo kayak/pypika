@@ -95,6 +95,20 @@ class AliasedQuery(Selectable):
         return hash(str(self.name))
 
 
+class _WithQuery(AliasedQuery):
+    def __init__(self, name: str, query: Selectable, *, recursive: bool, columns: Sequence[str]) -> None:
+        super().__init__(name, query)
+        self.recursive = recursive
+        self.columns = tuple(columns)
+
+    def definition_sql(self, **kwargs: Any) -> str:
+        name = self.name
+        if self.columns:
+            quote_char = kwargs.get("quote_char")
+            name += "(" + ",".join(format_quotes(column, quote_char) for column in self.columns) + ")"
+        return name + " AS (" + self.get_sql(subquery=False, with_alias=False, **kwargs) + ")"
+
+
 class Schema:
     def __init__(self, name: str, parent: Schema | None = None) -> None:
         self._name = name
@@ -521,8 +535,19 @@ class Query:
         return cls._builder(**kwargs).into(table)
 
     @classmethod
-    def with_(cls, table: str | Selectable, name: str, **kwargs: Any) -> QueryBuilder:
-        return cls._builder(**kwargs).with_(table, name)
+    def with_(
+        cls,
+        table: Selectable,
+        name: str,
+        *,
+        recursive: bool = False,
+        columns: Sequence[str] = (),
+        **kwargs: Any,
+    ) -> QueryBuilder:
+        query = cls._builder(**kwargs)
+        if recursive or columns:
+            return query.with_(table, name, recursive=recursive, columns=columns)
+        return query.with_(table, name)
 
     @classmethod
     def select(cls, *terms: int | float | str | bool | Term, **kwargs: Any) -> QueryBuilder:
@@ -903,9 +928,8 @@ class QueryBuilder(Selectable, Term):
             self._select_star_tables.add(new_table)
 
     @builder
-    def with_(self, selectable: Selectable, name: str) -> None:
-        t = AliasedQuery(name, selectable)
-        self._with.append(t)
+    def with_(self, selectable: Selectable, name: str, *, recursive: bool = False, columns: Sequence[str] = ()) -> None:
+        self._with.append(_WithQuery(name, selectable, recursive=recursive, columns=columns))
 
     @builder
     def into(self, table: str | Table) -> None:
@@ -1446,10 +1470,8 @@ class QueryBuilder(Selectable, Term):
         return querystring
 
     def _with_sql(self, **kwargs: Any) -> str:
-        return "WITH " + ",".join(
-            clause.name + " AS (" + clause.get_sql(subquery=False, with_alias=False, **kwargs) + ") "
-            for clause in self._with
-        )
+        prefix = "WITH RECURSIVE " if any(clause.recursive for clause in self._with) else "WITH "
+        return prefix + " ,".join(clause.definition_sql(**kwargs) for clause in self._with) + " "
 
     def _distinct_sql(self, **kwargs: Any) -> str:
         distinct = 'DISTINCT ' if self._distinct else ''
