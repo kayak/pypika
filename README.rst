@@ -118,6 +118,20 @@ referenced as attributes on instances of ``pypika.Table``.
     customers = Table('customers')
     q = Query.from_(customers).select(customers.id, customers.fname, customers.lname, customers.phone)
 
+To alias an existing column in the result, call ``.as_()`` on the field:
+
+.. code-block:: python
+
+    q = Query.from_(customers).select(customers.fname.as_('first_name'))
+
+.. code-block:: sql
+
+    SELECT "fname" "first_name" FROM "customers"
+
+Use ``Field('fname', alias='first_name')`` when constructing a field by name.
+The first argument to ``Field`` is the column name, so pass a string there
+and use ``.as_()`` when you already have a field such as ``customers.fname``.
+
 The table can also be created via class-style:
 
 .. code-block:: python
