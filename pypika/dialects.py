@@ -405,25 +405,14 @@ class OracleQueryBuilder(FetchNextAndOffsetRowsQueryBuilder):
         return querystring
 
 
-class PostgreSQLQuery(Query):
+class OnConflictQueryBuilderMixin:
     """
-    Defines a query class for use with PostgreSQL.
+    Adds ``ON CONFLICT`` (upsert) support to the query builders of dialects that implement it, such as PostgreSQL and
+    SQLite.
     """
-
-    @classmethod
-    def _builder(cls, **kwargs) -> PostgreSQLQueryBuilder:
-        return PostgreSQLQueryBuilder(**kwargs)
-
-
-class PostgreSQLQueryBuilder(QueryBuilder):
-    ALIAS_QUOTE_CHAR = '"'
-    QUERY_CLS = PostgreSQLQuery
 
     def __init__(self, **kwargs: Any) -> None:
-        super().__init__(dialect=Dialects.POSTGRESQL, **kwargs)
-        self._returns = []
-        self._return_star = False
-
+        super().__init__(**kwargs)
         self._on_conflict = False
         self._on_conflict_fields = []
         self._on_conflict_do_nothing = False
@@ -431,56 +420,10 @@ class PostgreSQLQueryBuilder(QueryBuilder):
         self._on_conflict_wheres = None
         self._on_conflict_do_update_wheres = None
 
-        self._distinct_on = []
-
-        self._row_lock_strength = "UPDATE"
-        self._for_update_nowait = False
-        self._for_update_skip_locked = False
-        self._for_update_of = set()
-
-    def __copy__(self) -> PostgreSQLQueryBuilder:
+    def __copy__(self) -> OnConflictQueryBuilderMixin:
         newone = super().__copy__()
-        newone._returns = copy(self._returns)
         newone._on_conflict_do_updates = copy(self._on_conflict_do_updates)
         return newone
-
-    def _force_index_sql(self, **kwargs: Any) -> str:
-        return ""
-
-    def _use_index_sql(self, **kwargs: Any) -> str:
-        return ""
-
-    @builder
-    def distinct_on(self, *fields: str | Term) -> None:
-        for field in fields:
-            if isinstance(field, str):
-                self._distinct_on.append(Field(field))
-            elif isinstance(field, Term):
-                self._distinct_on.append(field)
-
-    @builder
-    def for_update(self, nowait: bool = False, skip_locked: bool = False, of: tuple[str, ...] = ()) -> QueryBuilder:
-        self._set_row_lock("UPDATE", nowait, skip_locked, of)
-
-    @builder
-    def for_share(self, nowait: bool = False, skip_locked: bool = False, of: tuple[str, ...] = ()) -> None:
-        """Lock rows selected from PostgreSQL tables with ``FOR SHARE``.
-
-        Optionally target specific tables with ``of``, fail immediately with
-        ``nowait``, or skip locked rows with ``skip_locked``.
-
-        >>> q = PostgreSQLQuery.from_("jobs").select("id").for_share(of=("jobs",), nowait=True)
-        >>> str(q)
-        'SELECT "id" FROM "jobs" FOR SHARE OF "jobs" NOWAIT'
-        """
-        self._set_row_lock("SHARE", nowait, skip_locked, of)
-
-    def _set_row_lock(self, strength: str, nowait: bool, skip_locked: bool, of: tuple[str, ...]) -> None:
-        self._row_lock_strength = strength
-        self._for_update = True
-        self._for_update_skip_locked = skip_locked
-        self._for_update_nowait = nowait
-        self._for_update_of = set(of)
 
     @builder
     def on_conflict(self, *target_fields: str | Term) -> None:
@@ -542,17 +485,6 @@ class PostgreSQLQueryBuilder(QueryBuilder):
         else:
             raise QueryException('Can not have fieldless ON CONFLICT WHERE')
 
-    @builder
-    def using(self, table: Selectable | str) -> None:
-        self._using.append(table)
-
-    def _distinct_sql(self, **kwargs: Any) -> str:
-        if self._distinct_on:
-            return "DISTINCT ON({distinct_on}) ".format(
-                distinct_on=",".join(term.get_sql(with_alias=True, **kwargs) for term in self._distinct_on)
-            )
-        return super()._distinct_sql(**kwargs)
-
     def _conflict_field_str(self, term: str) -> Field | None:
         if self._insert_table:
             return Field(term, table=self._insert_table)
@@ -578,20 +510,6 @@ class PostgreSQLQueryBuilder(QueryBuilder):
             conflict_query += " WHERE {where}".format(where=self._on_conflict_wheres.get_sql(subquery=True, **kwargs))
 
         return conflict_query
-
-    def _for_update_sql(self, **kwargs) -> str:
-        if self._for_update:
-            for_update = f" FOR {self._row_lock_strength}"
-            if self._for_update_of:
-                for_update += f' OF {", ".join([Table(item).get_sql(**kwargs) for item in self._for_update_of])}'
-            if self._for_update_nowait:
-                for_update += ' NOWAIT'
-            elif self._for_update_skip_locked:
-                for_update += ' SKIP LOCKED'
-        else:
-            for_update = ''
-
-        return for_update
 
     def _on_conflict_action_sql(self, **kwargs: Any) -> str:
         if self._on_conflict_do_nothing:
@@ -623,6 +541,101 @@ class PostgreSQLQueryBuilder(QueryBuilder):
             return action_sql
 
         return ''
+
+
+class PostgreSQLQuery(Query):
+    """
+    Defines a query class for use with PostgreSQL.
+    """
+
+    @classmethod
+    def _builder(cls, **kwargs) -> PostgreSQLQueryBuilder:
+        return PostgreSQLQueryBuilder(**kwargs)
+
+
+class PostgreSQLQueryBuilder(OnConflictQueryBuilderMixin, QueryBuilder):
+    ALIAS_QUOTE_CHAR = '"'
+    QUERY_CLS = PostgreSQLQuery
+
+    def __init__(self, **kwargs: Any) -> None:
+        super().__init__(dialect=Dialects.POSTGRESQL, **kwargs)
+        self._returns = []
+        self._return_star = False
+
+        self._distinct_on = []
+
+        self._row_lock_strength = "UPDATE"
+        self._for_update_nowait = False
+        self._for_update_skip_locked = False
+        self._for_update_of = set()
+
+    def __copy__(self) -> PostgreSQLQueryBuilder:
+        newone = super().__copy__()
+        newone._returns = copy(self._returns)
+        return newone
+
+    def _force_index_sql(self, **kwargs: Any) -> str:
+        return ""
+
+    def _use_index_sql(self, **kwargs: Any) -> str:
+        return ""
+
+    @builder
+    def distinct_on(self, *fields: str | Term) -> None:
+        for field in fields:
+            if isinstance(field, str):
+                self._distinct_on.append(Field(field))
+            elif isinstance(field, Term):
+                self._distinct_on.append(field)
+
+    @builder
+    def for_update(self, nowait: bool = False, skip_locked: bool = False, of: tuple[str, ...] = ()) -> QueryBuilder:
+        self._set_row_lock("UPDATE", nowait, skip_locked, of)
+
+    @builder
+    def for_share(self, nowait: bool = False, skip_locked: bool = False, of: tuple[str, ...] = ()) -> None:
+        """Lock rows selected from PostgreSQL tables with ``FOR SHARE``.
+
+        Optionally target specific tables with ``of``, fail immediately with
+        ``nowait``, or skip locked rows with ``skip_locked``.
+
+        >>> q = PostgreSQLQuery.from_("jobs").select("id").for_share(of=("jobs",), nowait=True)
+        >>> str(q)
+        'SELECT "id" FROM "jobs" FOR SHARE OF "jobs" NOWAIT'
+        """
+        self._set_row_lock("SHARE", nowait, skip_locked, of)
+
+    def _set_row_lock(self, strength: str, nowait: bool, skip_locked: bool, of: tuple[str, ...]) -> None:
+        self._row_lock_strength = strength
+        self._for_update = True
+        self._for_update_skip_locked = skip_locked
+        self._for_update_nowait = nowait
+        self._for_update_of = set(of)
+
+    @builder
+    def using(self, table: Selectable | str) -> None:
+        self._using.append(table)
+
+    def _distinct_sql(self, **kwargs: Any) -> str:
+        if self._distinct_on:
+            return "DISTINCT ON({distinct_on}) ".format(
+                distinct_on=",".join(term.get_sql(with_alias=True, **kwargs) for term in self._distinct_on)
+            )
+        return super()._distinct_sql(**kwargs)
+
+    def _for_update_sql(self, **kwargs) -> str:
+        if self._for_update:
+            for_update = f" FOR {self._row_lock_strength}"
+            if self._for_update_of:
+                for_update += f' OF {", ".join([Table(item).get_sql(**kwargs) for item in self._for_update_of])}'
+            if self._for_update_nowait:
+                for_update += ' NOWAIT'
+            elif self._for_update_skip_locked:
+                for_update += ' SKIP LOCKED'
+        else:
+            for_update = ''
+
+        return for_update
 
     @builder
     def returning(self, *terms: Any) -> None:
@@ -980,7 +993,7 @@ class SQLLiteQuery(Query):
         return SQLLiteQueryBuilder(**kwargs)
 
 
-class SQLLiteQueryBuilder(QueryBuilder):
+class SQLLiteQueryBuilder(OnConflictQueryBuilderMixin, QueryBuilder):
     QUERY_CLS = SQLLiteQuery
 
     def __init__(self, **kwargs: Any) -> None:
@@ -1001,6 +1014,15 @@ class SQLLiteQueryBuilder(QueryBuilder):
     def _replace_sql(self, **kwargs: Any) -> str:
         prefix = "INSERT OR " if self._insert_or_replace else ""
         return prefix + super()._replace_sql(**kwargs)
+
+    def get_sql(self, with_alias: bool = False, subquery: bool = False, **kwargs: Any) -> str:
+        self._set_kwargs_defaults(kwargs)
+
+        querystring = super().get_sql(with_alias, subquery, **kwargs)
+
+        querystring += self._on_conflict_sql(**kwargs)
+        querystring += self._on_conflict_action_sql(**kwargs)
+        return querystring
 
 
 class JiraQuery(Query):

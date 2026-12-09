@@ -1172,6 +1172,22 @@ SQLite's ``SQLLiteQuery`` supports ``insert_or_replace()`` for SQLite's
 
     INSERT OR REPLACE INTO "settings" ("key","value") VALUES ('mode','dark')
 
+``SQLLiteQuery`` also supports SQLite's ``ON CONFLICT`` upsert clause with the same ``on_conflict()``,
+``do_nothing()`` and ``do_update()`` methods as ``PostgreSQLQuery``.
+
+.. code-block:: python
+
+    settings = Table('settings')
+
+    q = SQLLiteQuery.into(settings) \
+        .insert('mode', 'dark') \
+        .on_conflict(settings.key) \
+        .do_update(settings.value)
+
+.. code-block:: sql
+
+    INSERT INTO "settings" VALUES ('mode','dark') ON CONFLICT ("key") DO UPDATE SET "value"=EXCLUDED."value"
+
 
 Insert from a SELECT Sub-query
 """"""""""""""""""""""""""""""
