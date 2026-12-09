@@ -67,3 +67,74 @@ class ReplaceTests(unittest.TestCase):
         query = SQLLiteQuery.into("abc").insert_or_replace("v1", "v2", "v3")
         expected_output = "INSERT OR REPLACE INTO \"abc\" VALUES ('v1','v2','v3')"
         self.assertEqual(expected_output, str(query))
+
+
+class UpsertTests(unittest.TestCase):
+    table_abc = Table("abc")
+
+    def test_on_conflict_do_nothing(self):
+        query = SQLLiteQuery.into(self.table_abc).insert(1, "a").on_conflict(self.table_abc.id).do_nothing()
+
+        self.assertEqual('INSERT INTO "abc" VALUES (1,\'a\') ON CONFLICT ("id") DO NOTHING', str(query))
+
+    def test_on_conflict_do_nothing_without_target(self):
+        query = SQLLiteQuery.into(self.table_abc).insert(1, "a").on_conflict().do_nothing()
+
+        self.assertEqual('INSERT INTO "abc" VALUES (1,\'a\') ON CONFLICT DO NOTHING', str(query))
+
+    def test_on_conflict_do_update_with_excluded_value(self):
+        query = (
+            SQLLiteQuery.into(self.table_abc)
+            .insert(1, "a")
+            .on_conflict(self.table_abc.id)
+            .do_update(self.table_abc.name)
+        )
+
+        self.assertEqual(
+            'INSERT INTO "abc" VALUES (1,\'a\') ON CONFLICT ("id") DO UPDATE SET "name"=EXCLUDED."name"', str(query)
+        )
+
+    def test_on_conflict_do_update_with_value_and_where(self):
+        query = (
+            SQLLiteQuery.into(self.table_abc)
+            .insert(1, "a")
+            .on_conflict("id")
+            .do_update("name", "b")
+            .where(self.table_abc.name == "a")
+        )
+
+        self.assertEqual(
+            'INSERT INTO "abc" VALUES (1,\'a\') ON CONFLICT ("id") DO UPDATE SET "name"=\'b\' WHERE "abc"."name"=\'a\'',
+            str(query),
+        )
+
+    def test_upserts_execute_in_sqlite(self):
+        table = self.table_abc
+        with sqlite3.connect(":memory:") as connection:
+            connection.execute("CREATE TABLE abc (id INTEGER PRIMARY KEY, name TEXT, hits INTEGER)")
+            connection.execute("INSERT INTO abc VALUES (1, 'a', 0)")
+
+            connection.execute(str(SQLLiteQuery.into(table).insert(1, "ignored", 0).on_conflict(table.id).do_nothing()))
+            self.assertEqual([(1, "a", 0)], connection.execute("SELECT * FROM abc").fetchall())
+
+            connection.execute(
+                str(
+                    SQLLiteQuery.into(table)
+                    .insert(1, "b", 0)
+                    .on_conflict(table.id)
+                    .do_update(table.name)
+                    .do_update(table.hits, table.hits + 1)
+                )
+            )
+            self.assertEqual([(1, "b", 1)], connection.execute("SELECT * FROM abc").fetchall())
+
+            connection.execute(
+                str(
+                    SQLLiteQuery.into(table)
+                    .insert(1, "c", 0)
+                    .on_conflict(table.id)
+                    .do_update(table.name)
+                    .where(table.hits > 5)
+                )
+            )
+            self.assertEqual([(1, "b", 1)], connection.execute("SELECT * FROM abc").fetchall())
