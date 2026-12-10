@@ -88,6 +88,14 @@ class UpdateTests(unittest.TestCase):
 class LoadCSVTests(unittest.TestCase):
     table_abc = Table("abc")
 
+    def test_load_into_table_with_schema(self):
+        q = MySQLQuery.load("/path/to/file").into(Table("abc", schema="db"))
+
+        self.assertEqual(
+            "LOAD DATA LOCAL INFILE '/path/to/file' INTO TABLE `db`.`abc` FIELDS TERMINATED BY ','",
+            str(q),
+        )
+
     def test_load_from_file(self):
         q1 = MySQLQuery.load("/path/to/file").into("abc")
 

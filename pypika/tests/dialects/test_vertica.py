@@ -30,6 +30,14 @@ class VerticaQueryTests(unittest.TestCase):
 class CopyCSVTests(unittest.TestCase):
     table_abc = Table("abc")
 
+    def test_copy_table_with_schema(self):
+        q = VerticaQuery.from_file("/path/to/file").copy_(Table("abc", schema="public"))
+
+        self.assertEqual(
+            "COPY \"public\".\"abc\" FROM LOCAL '/path/to/file' PARSER fcsvparser(header=false)",
+            str(q),
+        )
+
     def test_copy_from_file(self):
         with self.subTest("with table as string"):
             q = VerticaQuery.from_file("/path/to/file").copy_("abc")
