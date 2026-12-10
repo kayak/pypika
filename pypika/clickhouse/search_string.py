@@ -21,7 +21,10 @@ class _AbstractSearchString(Function, metaclass=abc.ABCMeta):
         args = []
         for p in self.args:
             if hasattr(p, "get_sql"):
-                args.append('toString("{arg}")'.format(arg=p.get_sql(with_alias=False, **kwargs)))
+                arg_sql = p.get_sql(
+                    with_alias=False, with_namespace=with_namespace, quote_char=quote_char, dialect=dialect, **kwargs
+                )
+                args.append("toString({arg})".format(arg=arg_sql))
             else:
                 args.append(str(p))
 
@@ -30,7 +33,9 @@ class _AbstractSearchString(Function, metaclass=abc.ABCMeta):
             args=",".join(args),
             pattern=self._pattern,
         )
-        return format_alias_sql(sql, self.alias, **kwargs)
+        if with_alias:
+            return format_alias_sql(sql, self.alias, quote_char=quote_char, **kwargs)
+        return sql
 
 
 class Match(_AbstractSearchString):
@@ -66,7 +71,10 @@ class _AbstractMultiSearchString(Function, metaclass=abc.ABCMeta):
         args = []
         for p in self.args:
             if hasattr(p, "get_sql"):
-                args.append('toString("{arg}")'.format(arg=p.get_sql(with_alias=False, **kwargs)))
+                arg_sql = p.get_sql(
+                    with_alias=False, with_namespace=with_namespace, quote_char=quote_char, dialect=dialect, **kwargs
+                )
+                args.append("toString({arg})".format(arg=arg_sql))
             else:
                 args.append(str(p))
 
@@ -75,7 +83,9 @@ class _AbstractMultiSearchString(Function, metaclass=abc.ABCMeta):
             args=",".join(args),
             patterns=",".join(["'%s'" % i for i in self._patterns]),
         )
-        return format_alias_sql(sql, self.alias, **kwargs)
+        if with_alias:
+            return format_alias_sql(sql, self.alias, quote_char=quote_char, **kwargs)
+        return sql
 
 
 class MultiSearchAny(_AbstractMultiSearchString):
