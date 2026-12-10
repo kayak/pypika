@@ -222,7 +222,8 @@ class MySQLLoadQueryBuilder:
         return "LOAD DATA LOCAL INFILE '{}'".format(self._load_file)
 
     def _into_table_sql(self, **kwargs: Any) -> str:
-        return " INTO TABLE `{}`".format(self._into_table.get_sql(**kwargs))
+        kwargs["quote_char"] = kwargs.get("quote_char") or "`"
+        return " INTO TABLE {}".format(self._into_table.get_sql(**kwargs))
 
     def _options_sql(self, **kwargs: Any) -> str:
         return " FIELDS TERMINATED BY ','"
@@ -346,7 +347,8 @@ class VerticaCopyQueryBuilder:
         return querystring
 
     def _copy_table_sql(self, **kwargs: Any) -> str:
-        return 'COPY "{}"'.format(self._copy_table.get_sql(**kwargs))
+        kwargs["quote_char"] = kwargs.get("quote_char") or '"'
+        return "COPY {}".format(self._copy_table.get_sql(**kwargs))
 
     def _from_file_sql(self, **kwargs: Any) -> str:
         return " FROM LOCAL '{}'".format(self._from_file)
