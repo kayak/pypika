@@ -339,6 +339,8 @@ class NullPredicateGroupingTests(unittest.TestCase):
     def test_compound_operands(self):
         a, b, c = (Field(name) for name in ("a", "b", "c"))
         for expression, expected in (
+            (~a, 'NOT "a"'),
+            (~((a == 1) | (b == 2)), 'NOT ("a"=1 OR "b"=2)'),
             ((a == 1) & (b == 2), '"a"=1 AND "b"=2'),
             ((a == 1) | (b == 2), '"a"=1 OR "b"=2'),
             ((a == 1) & ((b == 2) | (c == 3)), '"a"=1 AND ("b"=2 OR "c"=3)'),
@@ -358,6 +360,8 @@ class NullPredicateGroupingTests(unittest.TestCase):
         connection.executemany("INSERT INTO flags VALUES(?,?,?)", product((0, 1, None), repeat=3))
         table = Table("flags")
         for expression, sql in (
+            (~table.a, "NOT a"),
+            (~((table.a == 1) | (table.b == 1)), "NOT (a=1 OR b=1)"),
             ((table.a == 1) & (table.b == 1), "a=1 AND b=1"),
             ((table.a == 1) | (table.b == 1), "a=1 OR b=1"),
             ((table.a == 1) & ((table.b == 1) | (table.c == 1)), "a=1 AND (b=1 OR c=1)"),
