@@ -1771,7 +1771,23 @@ the platform-specific Query classes can be used.
 
     from pypika import MySQLQuery, MSSQLQuery, PostgreSQLQuery, OracleQuery, VerticaQuery, ClickHouseQuery
 
-You can use these query classes as a drop in replacement for the default ``Query`` class shown in the other examples.
+Use these classes in place of the default ``Query`` class when your database needs
+dialect-specific syntax. For example, ``MySQLQuery`` quotes identifiers with backticks:
+
+.. code-block:: python
+
+    from pypika import MySQLQuery
+
+    query = MySQLQuery.from_("customers").select("id")
+    print(query.get_sql())
+
+.. code-block:: sql
+
+    SELECT `id` FROM `customers`
+
+Choose the query class when you start building the query. Passing
+``dialect=Dialects.MYSQL`` to ``Query.from_()``, ``QueryBuilder()``, or ``get_sql()``
+does not select the MySQL query builder.
 
 
 ClickHouse-Specific Features
