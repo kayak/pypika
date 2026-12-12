@@ -1260,20 +1260,20 @@ class NullCriterion(Criterion):
         """
         self.term = self.term.replace_table(current_table, new_table)
 
-    def get_sql(self, with_alias: bool = False, **kwargs: Any) -> str:
+    def _operand_sql(self, **kwargs: Any) -> str:
         kwargs["subcriterion"] = True
-        sql = "{term} IS NULL".format(
-            term=self.term.get_sql(**kwargs),
-        )
+        sql = self.term.get_sql(**kwargs)
+        # IS NULL binds more tightly than NOT.
+        return f"({sql})" if isinstance(self.term, Not) else sql
+
+    def get_sql(self, with_alias: bool = False, **kwargs: Any) -> str:
+        sql = f"{self._operand_sql(**kwargs)} IS NULL"
         return format_alias_sql(sql, self.alias, **kwargs)
 
 
 class NotNullCriterion(NullCriterion):
     def get_sql(self, with_alias: bool = False, **kwargs: Any) -> str:
-        kwargs["subcriterion"] = True
-        sql = "{term} IS NOT NULL".format(
-            term=self.term.get_sql(**kwargs),
-        )
+        sql = f"{self._operand_sql(**kwargs)} IS NOT NULL"
         return format_alias_sql(sql, self.alias, **kwargs)
 
 
