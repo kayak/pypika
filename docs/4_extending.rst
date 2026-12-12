@@ -95,3 +95,69 @@ Similarly analytic functions can be defined by extending ``pypika.terms.Analytic
 
     SELECT ROW_NUMBER() OVER(PARTITION BY "foo" ORDER BY "date") FROM "abc"
 
+
+
+Joining PostgreSQL table functions
+""""""""""""""""""""""""""""""""""
+
+PostgreSQL lets a table function take arguments from the table on its left.
+Wrap the function in an ``AliasedQuery`` subclass to make it a join target
+and refer to its output fields. Define column aliases when you want to
+rename the fields the function returns.
+
+.. code-block:: python
+
+    from pypika import AliasedQuery, PostgreSQLQuery, Schema, Table
+    from pypika.terms import Function, LiteralValue
+    from pypika.utils import format_alias_sql, format_quotes
+
+    class TableFunction(AliasedQuery):
+        def __init__(self, function, alias, *columns):
+            super().__init__(alias)
+            self.function = function
+            self.columns = columns
+
+        def get_sql(self, quote_char=None, with_alias=False, **kwargs):
+            sql = self.function.get_sql(quote_char=quote_char, **kwargs)
+            if not with_alias:
+                return sql
+            sql = format_alias_sql(sql, self.alias, quote_char=quote_char, as_keyword=True)
+            if self.columns:
+                columns = ','.join(format_quotes(column, quote_char) for column in self.columns)
+                sql += f'({columns})'
+            return sql
+
+An ``ON TRUE`` left join keeps accounts for which the function returns no
+rows. Here ``bill.get_account_funds`` returns a column named ``amount``.
+
+.. code-block:: python
+
+    accounts = Table('accounts').as_('a')
+    balances = TableFunction(
+        Function('get_account_funds', accounts.unique_id, schema=Schema('bill')), 'balance'
+    )
+    balances_query = (
+        PostgreSQLQuery.from_(accounts)
+        .left_join(balances).on(LiteralValue('TRUE'))
+        .select(accounts.unique_id, balances.amount)
+    )
+
+.. code-block:: sql
+
+    SELECT "a"."unique_id","balance"."amount" FROM "accounts" "a" LEFT JOIN "bill".get_account_funds("a"."unique_id") AS "balance" ON TRUE
+
+A cross join emits a row for each element of the account's ``products``
+array. In this example ``prd`` names the output column.
+
+.. code-block:: python
+
+    products = TableFunction(Function('UNNEST', accounts.products), 'pr', 'prd')
+    products_query = (
+        PostgreSQLQuery.from_(accounts)
+        .cross_join(products).cross()
+        .select(accounts.unique_id, products.prd)
+    )
+
+.. code-block:: sql
+
+    SELECT "a"."unique_id","pr"."prd" FROM "accounts" "a" CROSS JOIN UNNEST("a"."products") AS "pr"("prd")
