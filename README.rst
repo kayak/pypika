@@ -118,6 +118,18 @@ referenced as attributes on instances of ``pypika.Table``.
     customers = Table('customers')
     q = Query.from_(customers).select(customers.id, customers.fname, customers.lname, customers.phone)
 
+Use bracket notation when a column name matches a table attribute or method.
+For example, if the table has a column named ``field``, use ``customers['field']``
+to refer to the column.
+
+.. code-block:: python
+
+    q = Query.from_(customers).select(customers['field'])
+
+.. code-block:: sql
+
+    SELECT "field" FROM "customers"
+
 To alias an existing column in the result, call ``.as_()`` on the field:
 
 .. code-block:: python
