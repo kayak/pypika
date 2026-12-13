@@ -1882,6 +1882,36 @@ You can also specify an offset with ``limit_offset_by``:
 
     SELECT "user_id","event" FROM "events" LIMIT 3 OFFSET 1 BY ("user_id")
 
+Aliases that match input columns
+""""""""""""""""""""""""""""""""
+
+In ClickHouse, a select alias can take precedence over an unqualified input
+column with the same name. If two aggregates read ``connection_t``, naming
+the first result ``connection_t`` can make the second read the first aggregate
+and fail with ``ILLEGAL_AGGREGATION``.
+
+Use a distinct alias in the aggregate query. If the output must keep the
+original name, such as when writing to a materialized view's destination
+table, assign that name in an outer query:
+
+.. code-block:: python
+
+    from pypika import ClickHouseQuery, Table
+    from pypika.terms import CustomFunction
+
+    events = Table("events")
+    any_if = CustomFunction("anyIf", ["value", "condition"])
+    timing = ClickHouseQuery.from_(events).select(
+        any_if(events.connection_t, events.initiator_type == "navigation").as_("connection_t_nav"),
+        any_if(events.connection_t, events.initiator_type == "dns").as_("dns_t"),
+    ).as_("timing")
+    query = ClickHouseQuery.from_(timing).select(
+        timing.connection_t_nav.as_("connection_t"), timing.dns_t
+    )
+
+See the ClickHouse documentation on
+`expression aliases <https://clickhouse.com/docs/reference/syntax#expression-aliases>`_.
+
 
 Oracle-Specific Features
 ^^^^^^^^^^^^^^^^^^^^^^^^
