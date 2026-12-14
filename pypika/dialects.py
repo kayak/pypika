@@ -414,6 +414,10 @@ class PostgreSQLQuery(Query):
     def _builder(cls, **kwargs) -> PostgreSQLQueryBuilder:
         return PostgreSQLQueryBuilder(**kwargs)
 
+    @classmethod
+    def into(cls, table: Table | str, **kwargs: Any) -> PostgreSQLQueryBuilder:
+        return cls._builder(**kwargs).into(table)
+
 
 class PostgreSQLQueryBuilder(QueryBuilder):
     ALIAS_QUOTE_CHAR = '"'

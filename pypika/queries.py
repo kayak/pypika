@@ -908,7 +908,7 @@ class QueryBuilder(Selectable, Term):
         self._with.append(t)
 
     @builder
-    def into(self, table: str | Table) -> None:
+    def into(self: QB, table: str | Table) -> None:
         if self._insert_table is not None:
             raise AttributeError("'Query' object has no attribute '%s'" % "into")
 
@@ -944,7 +944,7 @@ class QueryBuilder(Selectable, Term):
         self._update_table = table if isinstance(table, Table) else Table(table)
 
     @builder
-    def columns(self, *terms: Any) -> None:
+    def columns(self: QB, *terms: Any) -> None:
         if self._insert_table is None:
             raise AttributeError("'Query' object has no attribute '%s'" % "insert")
 
@@ -957,7 +957,7 @@ class QueryBuilder(Selectable, Term):
             self._columns.append(term)
 
     @builder
-    def insert(self, *terms: Any) -> None:
+    def insert(self: QB, *terms: Any) -> None:
         self._apply_terms(*terms)
         self._replace = False
 
