@@ -1,5 +1,5 @@
 """
-Package for SQL analytic functions wrappers
+Package for SQL analytic function wrappers
 """
 
 from __future__ import annotations
