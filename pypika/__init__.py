@@ -9,7 +9,7 @@ Wrappers for SQL analytic functions
 pypika.dialects
 ---------------
 
-This contains all of the dialect specific implementations of the ``Query`` class.
+This contains all of the dialect-specific implementations of the ``Query`` class.
 
 pypika.enums
 ------------
