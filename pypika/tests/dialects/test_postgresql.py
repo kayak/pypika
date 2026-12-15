@@ -345,3 +345,34 @@ class JSONChainingTests(unittest.TestCase):
         changed = term.replace_table(self.table, replacement)
         self.assertEqual({self.table}, term.tables_)
         self.assertEqual({replacement}, changed.tables_)
+
+
+class PostgreSQLCopyAndReplaceTableTests(unittest.TestCase):
+    table_abc = Table("abc")
+
+    def test_distinct_on_copy_isolation(self):
+        base = PostgreSQLQuery.from_(self.table_abc).distinct_on(self.table_abc.lname).select("lname", "id")
+        extended = base.distinct_on(self.table_abc.fname)
+
+        self.assertEqual('''SELECT DISTINCT ON("lname") "lname","id" FROM "abc"''', str(base))
+        self.assertEqual('''SELECT DISTINCT ON("lname","fname") "lname","id" FROM "abc"''', str(extended))
+
+    def test_distinct_on_replace_table(self):
+        table_join = Table("join")
+        q = (
+            PostgreSQLQuery.from_(self.table_abc)
+            .join(table_join)
+            .using("a")
+            .distinct_on(self.table_abc.a, table_join.a)
+            .select(self.table_abc.b, table_join.b)
+        )
+        replaced = q.replace_table(self.table_abc, Table("xyz"))
+
+        self.assertEqual(
+            '''SELECT DISTINCT ON("xyz"."a","join"."a") "xyz"."b","join"."b" FROM "xyz" JOIN "join" USING ("a")''',
+            str(replaced),
+        )
+        self.assertEqual(
+            '''SELECT DISTINCT ON("abc"."a","join"."a") "abc"."b","join"."b" FROM "abc" JOIN "join" USING ("a")''',
+            str(q),
+        )
