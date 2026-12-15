@@ -440,6 +440,7 @@ class PostgreSQLQueryBuilder(QueryBuilder):
 
     def __copy__(self) -> PostgreSQLQueryBuilder:
         newone = super().__copy__()
+        newone._distinct_on = copy(self._distinct_on)
         newone._returns = copy(self._returns)
         newone._on_conflict_do_updates = copy(self._on_conflict_do_updates)
         return newone
@@ -703,6 +704,11 @@ class PostgreSQLQueryBuilder(QueryBuilder):
             querystring += self._returning_sql(**kwargs)
         return querystring
 
+    def replace_table(self, current_table: Table | None, new_table: Table | None) -> PostgreSQLQueryBuilder:
+        newone = super().replace_table(current_table, new_table)
+        newone._distinct_on = [column.replace_table(current_table, new_table) for column in self._distinct_on]
+        return newone
+
 
 class RedshiftQuery(Query):
     """
@@ -841,6 +847,7 @@ class ClickHouseQueryBuilder(QueryBuilder):
 
     def __copy__(self) -> ClickHouseQueryBuilder:
         newone = super().__copy__()
+        newone._distinct_on = copy(self._distinct_on)
         newone._limit_by = copy(self._limit_by)
         return newone
 
@@ -924,6 +931,7 @@ class ClickHouseQueryBuilder(QueryBuilder):
 
     def replace_table(self, current_table: Table | None, new_table: Table | None) -> ClickHouseQueryBuilder:
         newone = super().replace_table(current_table, new_table)
+        newone._distinct_on = [column.replace_table(current_table, new_table) for column in self._distinct_on]
         if self._limit_by:
             newone._limit_by = (
                 self._limit_by[0],
