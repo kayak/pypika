@@ -50,6 +50,38 @@ class TableStructureTests(unittest.TestCase):
 
         self.assertEqual('"x_schema"."test_table"', str(table))
 
+    def test_table_with_schema_table_attr_as_name(self):
+        table = Table(Schema("x_schema").test_table).as_("t")
+
+        self.assertEqual('"x_schema"."test_table" "t"', table.get_sql(with_alias=True, quote_char='"'))
+
+    def test_table_with_schema_table_attr_as_name_in_query(self):
+        table = Table(Schema("x_schema").test_table).as_("t")
+        q = Query.from_(table).select("*")
+
+        self.assertEqual('SELECT * FROM "x_schema"."test_table" "t"', str(q))
+
+    def test_table_with_schema_table_attr_as_name_and_explicit_schema(self):
+        table = Table(Schema("x_schema").test_table, schema="other_schema")
+
+        self.assertEqual('"other_schema"."test_table"', str(table))
+
+    def test_table_with_aliased_table_as_name(self):
+        with self.subTest("keeps the alias"):
+            table = Table(Schema("x_schema").test_table.as_("t"))
+
+            self.assertEqual('"x_schema"."test_table" "t"', table.get_sql(with_alias=True, quote_char='"'))
+
+        with self.subTest("explicit alias takes precedence"):
+            table = Table(Schema("x_schema").test_table.as_("t"), alias="u")
+
+            self.assertEqual('"x_schema"."test_table" "u"', table.get_sql(with_alias=True, quote_char='"'))
+
+    def test_table_with_temporal_table_as_name(self):
+        table = Table(Table("test_table").for_(SYSTEM_TIME.as_of('2020-01-01')))
+
+        self.assertEqual('"test_table" FOR SYSTEM_TIME AS OF \'2020-01-01\'', str(table))
+
     def test_database_schema_table_attr(self):
         table = Database("x_db").x_schema.test_table
 
@@ -202,6 +234,17 @@ class TableDialectTests(unittest.TestCase):
         q2 = t2.select("2")
         self.assertIs(q1.dialect, Dialects.SQLLITE)
         self.assertIs(q2.dialect, Dialects.SQLLITE)
+
+    def test_table_with_dialect_table_as_name(self):
+        with self.subTest("keeps the query_cls"):
+            table = Table(SQLLiteQuery.Table("abc"))
+            q = table.select("1")
+            self.assertIs(q.dialect, Dialects.SQLLITE)
+
+        with self.subTest("explicit query_cls takes precedence"):
+            table = Table(SQLLiteQuery.Table("abc"), query_cls=Query)
+            q = table.select("1")
+            self.assertIs(q.dialect, None)
 
     def test_table_with_bad_query_cls(self):
         with self.assertRaises(TypeError):
