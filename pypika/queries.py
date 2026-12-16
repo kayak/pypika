@@ -147,14 +147,19 @@ class Table(Selectable):
 
     def __init__(
         self,
-        name: str,
-        schema: Schema | str | None = None,
+        name: str | Table,
+        schema: Schema | str | list | tuple | None = None,
         alias: str | None = None,
         query_cls: type[Query] | None = None,
     ) -> None:
         super().__init__(alias)
-        self._table_name = name
-        self._schema = self._init_schema(schema)
+        if isinstance(name, Table):
+            # A table such as ``Schema("s").t`` was passed as the name, so reuse its name and schema
+            if schema is None:
+                schema = name._schema
+            name = name._table_name
+        self._table_name: str = name
+        self._schema: str | list | tuple | Schema | None = self._init_schema(schema)
         self._query_cls = query_cls or Query
         self._for = None
         self._for_portion = None

@@ -50,6 +50,22 @@ class TableStructureTests(unittest.TestCase):
 
         self.assertEqual('"x_schema"."test_table"', str(table))
 
+    def test_table_with_schema_table_attr_as_name(self):
+        table = Table(Schema("x_schema").test_table).as_("t")
+
+        self.assertEqual('"x_schema"."test_table" "t"', table.get_sql(with_alias=True, quote_char='"'))
+
+    def test_table_with_schema_table_attr_as_name_in_query(self):
+        table = Table(Schema("x_schema").test_table).as_("t")
+        q = Query.from_(table).select("*")
+
+        self.assertEqual('SELECT * FROM "x_schema"."test_table" "t"', str(q))
+
+    def test_table_with_schema_table_attr_as_name_and_explicit_schema(self):
+        table = Table(Schema("x_schema").test_table, schema="other_schema")
+
+        self.assertEqual('"other_schema"."test_table"', str(table))
+
     def test_database_schema_table_attr(self):
         table = Database("x_db").x_schema.test_table
 
