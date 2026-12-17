@@ -189,6 +189,15 @@ class PostgresInsertIntoOnConflictTests(unittest.TestCase):
 
         self.assertEqual('INSERT INTO "abc" VALUES (1) ON CONFLICT ("id") DO NOTHING', str(query))
 
+    def test_on_conflict_targets_are_independent_between_branches(self):
+        base = PostgreSQLQuery.into(self.table_abc).insert(1)
+        by_id = base.on_conflict("id").do_nothing()
+        by_sub_id = base.on_conflict("sub_id").do_nothing()
+
+        self.assertEqual('INSERT INTO "abc" VALUES (1) ON CONFLICT ("id") DO NOTHING', str(by_id))
+        self.assertEqual('INSERT INTO "abc" VALUES (1) ON CONFLICT ("sub_id") DO NOTHING', str(by_sub_id))
+        self.assertEqual('INSERT INTO "abc" VALUES (1)', str(base))
+
     def test_insert_on_conflict_do_nothing_multiple_fields_str(self):
         query = PostgreSQLQuery.into(self.table_abc).insert(1).on_conflict("id", "sub_id").do_nothing()
 

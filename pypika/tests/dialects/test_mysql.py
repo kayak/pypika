@@ -26,6 +26,15 @@ class SelectTests(unittest.TestCase):
 
         self.assertEqual("SELECT HIGH_PRIORITY SQL_CALC_FOUND_ROWS `def` FROM `abc`", str(q))
 
+    def test_modifiers_are_independent_between_branches(self):
+        base = MySQLQuery.from_("abc").select("def")
+        q1 = base.modifier("SQL_CALC_FOUND_ROWS")
+        q2 = base.modifier("SQL_NO_CACHE")
+
+        self.assertEqual("SELECT SQL_CALC_FOUND_ROWS `def` FROM `abc`", str(q1))
+        self.assertEqual("SELECT SQL_NO_CACHE `def` FROM `abc`", str(q2))
+        self.assertEqual("SELECT `def` FROM `abc`", str(base))
+
 
 class UpdateTests(unittest.TestCase):
     table_abc = Table("abc")

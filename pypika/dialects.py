@@ -113,6 +113,7 @@ class MySQLQueryBuilder(QueryBuilder):
         newone = super().__copy__()
         newone._duplicate_updates = copy(self._duplicate_updates)
         newone._ignore_duplicates = copy(self._ignore_duplicates)
+        newone._modifiers = copy(self._modifiers)
         return newone
 
     @builder
@@ -441,6 +442,7 @@ class PostgreSQLQueryBuilder(QueryBuilder):
     def __copy__(self) -> PostgreSQLQueryBuilder:
         newone = super().__copy__()
         newone._returns = copy(self._returns)
+        newone._on_conflict_fields = copy(self._on_conflict_fields)
         newone._on_conflict_do_updates = copy(self._on_conflict_do_updates)
         return newone
 
