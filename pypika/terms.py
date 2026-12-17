@@ -551,8 +551,9 @@ class ValueWrapper(Term):
             sql = self.get_value_sql(quote_char=quote_char, secondary_quote_char=secondary_quote_char, **kwargs)
             return format_alias_sql(sql, self.alias, quote_char=quote_char, **kwargs)
 
-        # Don't stringify numbers when using a parameter
-        if isinstance(self.value, (int, float)):
+        # Don't stringify numbers or binary data when using a parameter: the
+        # driver binds them natively, and str() of a bytes object is its repr.
+        if isinstance(self.value, (int, float, bytes, bytearray, memoryview)):
             value_sql = self.value
         else:
             # Mark that the value is collected for a bound parameter, so value

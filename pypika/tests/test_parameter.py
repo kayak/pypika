@@ -246,3 +246,38 @@ class ParametrizedBackslashTests(unittest.TestCase):
         q = MySQLQuery.update(Table("t")).set("col", "a\\b")
 
         self.assertEqual("UPDATE `t` SET `col`='a\\\\b'", q.get_sql())
+
+
+class ParametrizedBinaryTests(unittest.TestCase):
+    # Drivers bind bytes-like values natively (BLOB, BYTEA, VARBINARY). A value
+    # collected for a bound parameter must reach the driver unchanged, not as
+    # the Python repr of the bytes object.
+    table_abc = Table("abc")
+
+    def test_qmark_parameter_keeps_bytes(self):
+        parameter = QmarkParameter()
+        q = Query.into(self.table_abc).columns("id", "data").insert(1, b"\x89PNG\x00")
+
+        self.assertEqual('INSERT INTO "abc" ("id","data") VALUES (?,?)', q.get_sql(parameter=parameter))
+        self.assertEqual([1, b"\x89PNG\x00"], parameter.get_parameters())
+
+    def test_named_parameter_keeps_bytes(self):
+        parameter = NamedParameter()
+        q = Query.from_(self.table_abc).select("id").where(self.table_abc.data == b"\x00\x01")
+
+        self.assertEqual('SELECT "id" FROM "abc" WHERE "data"=:param1', q.get_sql(parameter=parameter))
+        self.assertEqual({"param1": b"\x00\x01"}, parameter.get_parameters())
+
+    def test_format_parameter_keeps_bytearray(self):
+        parameter = FormatParameter()
+        q = Query.update(self.table_abc).set("data", bytearray(b"xy"))
+
+        self.assertEqual('UPDATE "abc" SET "data"=%s', q.get_sql(parameter=parameter))
+        self.assertEqual([bytearray(b"xy")], parameter.get_parameters())
+
+    def test_bytes_inside_isin_are_kept(self):
+        parameter = QmarkParameter()
+        q = Query.from_(self.table_abc).select("id").where(self.table_abc.data.isin([b"a", b"b"]))
+
+        self.assertEqual('SELECT "id" FROM "abc" WHERE "data" IN (?,?)', q.get_sql(parameter=parameter))
+        self.assertEqual([b"a", b"b"], parameter.get_parameters())
