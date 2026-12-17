@@ -128,3 +128,13 @@ class PostgresDeleteTests(unittest.TestCase):
         )
 
         self.assertEqual('DELETE FROM "abc" USING "trash" WHERE "abc"."id"="trash"."abc_id"', str(q1))
+
+    def test_delete_using_is_independent_between_branches(self):
+        table_trash, table_archive = Table("trash"), Table("archive")
+        base = PostgreSQLQuery.from_(self.table_abc).delete()
+        q1 = base.using(table_trash).where(self.table_abc.id == table_trash.abc_id)
+        q2 = base.using(table_archive).where(self.table_abc.id == table_archive.abc_id)
+
+        self.assertEqual('DELETE FROM "abc" USING "trash" WHERE "abc"."id"="trash"."abc_id"', str(q1))
+        self.assertEqual('DELETE FROM "abc" USING "archive" WHERE "abc"."id"="archive"."abc_id"', str(q2))
+        self.assertEqual('DELETE FROM "abc"', str(base))
