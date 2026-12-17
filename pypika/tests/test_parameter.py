@@ -1,7 +1,9 @@
+import sqlite3
 import unittest
 from datetime import date
 
 from pypika import (
+    DatePart,
     FormatParameter,
     NamedParameter,
     NumericParameter,
@@ -12,8 +14,10 @@ from pypika import (
     Table,
     Tables,
 )
+from pypika import analytics as an
+from pypika import functions as fn
 from pypika.dialects import ClickHouseQuery, MySQLQuery
-from pypika.terms import ListParameter, ParameterValueWrapper
+from pypika.terms import ListParameter, ParameterValueWrapper, ValueWrapper
 
 
 class ParametrizedTests(unittest.TestCase):
@@ -206,6 +210,70 @@ class ParametrizedTestsWithValues(unittest.TestCase):
         sql = q.get_sql(parameter=parameter)
         self.assertEqual('INSERT INTO "abc" ("a","b","c") VALUES (%(param1)s,%(param2)s,%(param3)s)', sql)
         self.assertEqual({"param1": 1, "param2": 2.2, "param3": "foo"}, parameter.get_parameters())
+
+
+class ParametrizedFunctionTests(unittest.TestCase):
+    # Regression for #791: Function.get_sql must forward rendering options.
+
+    def test_function_parameter_styles(self):
+        query = Query.select(fn.Coalesce('foo', 0))
+        for parameter, arguments, values in (
+            (QmarkParameter(), '?,?', ['foo', 0]),
+            (FormatParameter(), '%s,%s', ['foo', 0]),
+            (NumericParameter(), ':1,:2', ['foo', 0]),
+            (NamedParameter(), ':param1,:param2', {'param1': 'foo', 'param2': 0}),
+            (PyformatParameter(), '%(param1)s,%(param2)s', {'param1': 'foo', 'param2': 0}),
+        ):
+            with self.subTest(parameter=type(parameter).__name__):
+                self.assertEqual('SELECT COALESCE({})'.format(arguments), query.get_sql(parameter=parameter))
+                self.assertEqual(values, parameter.get_parameters())
+
+    def test_nested_function_parameters_and_aliases(self):
+        query = Query.select(fn.Coalesce(fn.Lower('FOO').as_('argument'), 'fallback').as_('result'))
+        parameter = QmarkParameter()
+
+        sql = query.get_sql(parameter=parameter)
+
+        self.assertEqual('SELECT COALESCE(LOWER(?),?) "result"', sql)
+        self.assertEqual(['FOO', 'fallback'], parameter.get_parameters())
+        with sqlite3.connect(':memory:') as connection:
+            self.assertEqual(('foo',), connection.execute(sql, parameter.get_parameters()).fetchone())
+
+    def test_function_special_parameters(self):
+        query = Query.select(fn.Extract(DatePart.year, ValueWrapper('2000-01-01')))
+        parameter = QmarkParameter()
+
+        self.assertEqual('SELECT EXTRACT(YEAR FROM ?)', query.get_sql(parameter=parameter))
+        self.assertEqual(['2000-01-01'], parameter.get_parameters())
+
+    def test_aggregate_filter_parameters(self):
+        table = Table('abc')
+        query = Query.from_(table).select(fn.Sum(2).filter(table.id == 3))
+        parameter = QmarkParameter()
+
+        self.assertEqual('SELECT SUM(?) FILTER(WHERE "id"=?) FROM "abc"', query.get_sql(parameter=parameter))
+        self.assertEqual([2, 3], parameter.get_parameters())
+
+    def test_analytic_function_parameters(self):
+        table = Table('abc')
+        query = Query.from_(table).select(an.FirstValue('foo').over(table.category).orderby(table.id))
+        parameter = QmarkParameter()
+
+        self.assertEqual(
+            'SELECT FIRST_VALUE(?) OVER(PARTITION BY "category" ORDER BY "id") FROM "abc"',
+            query.get_sql(parameter=parameter),
+        )
+        self.assertEqual(['foo'], parameter.get_parameters())
+
+    def test_function_subquery_argument_keeps_parentheses(self):
+        function = fn.Coalesce(Query.select(1), 0).as_('result')
+
+        self.assertEqual('COALESCE((SELECT 1),0) result', function.get_sql(subquery=False, with_alias=True))
+
+    def test_inline_function_arguments_are_unchanged(self):
+        query = Query.select(fn.Coalesce(fn.Lower('FOO'), 'fallback').as_('result'))
+
+        self.assertEqual('SELECT COALESCE(LOWER(\'FOO\'),\'fallback\') "result"', query.get_sql())
 
 
 class ParametrizedBackslashTests(unittest.TestCase):
