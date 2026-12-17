@@ -1621,19 +1621,20 @@ class Function(Criterion):
     def get_arg_sql(arg, **kwargs):
         return arg.get_sql(with_alias=False, **kwargs) if hasattr(arg, "get_sql") else str(arg)
 
-    def get_function_sql(self, **kwargs: Any) -> str:
+    def get_function_sql(self, *, subquery: Any = None, with_alias: Any = None, **kwargs: Any) -> str:
+        args_sql = ",".join(
+            (
+                p.get_sql(with_alias=False, subquery=True, **kwargs)
+                if hasattr(p, "get_sql")
+                else self.get_arg_sql(p, **kwargs)
+            )
+            for p in self.args
+        )
         special_params_sql = self.get_special_params_sql(**kwargs)
 
         return "{name}({args}{special})".format(
             name=self.name,
-            args=",".join(
-                (
-                    p.get_sql(with_alias=False, subquery=True, **kwargs)
-                    if hasattr(p, "get_sql")
-                    else self.get_arg_sql(p, **kwargs)
-                )
-                for p in self.args
-            ),
+            args=args_sql,
             special=(" " + special_params_sql) if special_params_sql else "",
         )
 
@@ -1644,7 +1645,9 @@ class Function(Criterion):
         dialect = kwargs.pop("dialect", None)
 
         # FIXME escape
-        function_sql = self.get_function_sql(with_namespace=with_namespace, quote_char=quote_char, dialect=dialect)
+        function_sql = self.get_function_sql(
+            with_namespace=with_namespace, quote_char=quote_char, dialect=dialect, **kwargs
+        )
 
         if self.schema is not None:
             function_sql = "{schema}.{function}".format(
