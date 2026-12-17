@@ -17,7 +17,7 @@ from pypika import (
 from pypika import analytics as an
 from pypika import functions as fn
 from pypika.dialects import ClickHouseQuery, MySQLQuery
-from pypika.terms import ListParameter, ParameterValueWrapper, ValueWrapper
+from pypika.terms import Function, ListParameter, ParameterValueWrapper, ValueWrapper
 
 
 class ParametrizedTests(unittest.TestCase):
@@ -245,6 +245,25 @@ class ParametrizedFunctionTests(unittest.TestCase):
 
         self.assertEqual('SELECT EXTRACT(YEAR FROM ?)', query.get_sql(parameter=parameter))
         self.assertEqual(['2000-01-01'], parameter.get_parameters())
+
+    def test_function_special_parameters_follow_argument_order(self):
+        class SubstringFrom(Function):
+            def __init__(self, value, start):
+                super().__init__('SUBSTRING', value)
+                self.start = ValueWrapper(start)
+
+            def get_special_params_sql(self, **kwargs):
+                return 'FROM {}'.format(self.start.get_sql(**kwargs))
+
+        query = Query.select(SubstringFrom('abcdef', 2))
+        for parameter, arguments in (
+            (QmarkParameter(), '? FROM ?'),
+            (FormatParameter(), '%s FROM %s'),
+            (NumericParameter(), ':1 FROM :2'),
+        ):
+            with self.subTest(parameter=type(parameter).__name__):
+                self.assertEqual('SELECT SUBSTRING({})'.format(arguments), query.get_sql(parameter=parameter))
+                self.assertEqual(['abcdef', 2], parameter.get_parameters())
 
     def test_aggregate_filter_parameters(self):
         table = Table('abc')
