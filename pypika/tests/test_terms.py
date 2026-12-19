@@ -48,6 +48,27 @@ class FieldHashingTests(TestCase):
 
 
 class AtTimezoneTests(TestCase):
+    def test_replace_table_replaces_the_table_of_the_field(self):
+        old, new = Table("old"), Table("new")
+        term = AtTimezone(old.date, "US/Eastern")
+
+        replaced = term.replace_table(old, new)
+
+        self.assertEqual({new}, replaced.tables_)
+        self.assertEqual({old}, term.tables_)
+        self.assertEqual(
+            "\"new\".\"date\" AT TIME ZONE 'US/Eastern'", replaced.get_sql(with_namespace=True, quote_char='"')
+        )
+
+    def test_replace_table_in_query(self):
+        old, new = Table("old"), Table("new")
+        query = Query.from_(old).join(Table("other")).on_field("id").select(AtTimezone(old.date, "US/Eastern"))
+
+        self.assertEqual(
+            str(Query.from_(new).join(Table("other")).on_field("id").select(AtTimezone(new.date, "US/Eastern"))),
+            str(query.replace_table(old, new)),
+        )
+
     def test_when_interval_not_specified(self):
         query = Query.from_("customers").select(AtTimezone("date", "US/Eastern"))
         self.assertEqual('SELECT "date" AT TIME ZONE \'US/Eastern\' FROM "customers"', str(query))
