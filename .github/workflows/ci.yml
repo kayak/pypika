@@ -33,7 +33,9 @@ jobs:
           allow-prereleases: true
 
       - name: Install dependencies
-        run: python -m pip install -U pip -r requirements-dev.txt
+        run: |
+          python -m pip install -U pip
+          python -m pip install --group dev -e .
 
       - name: Run test suite
         run: python -m unittest discover

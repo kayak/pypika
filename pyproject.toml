@@ -1,7 +1,72 @@
+[project]
+name = "PyPika"
+dynamic = ["version"]
+description = "A SQL query builder API for Python"
+authors = [{name = "Timothy Heys", email = "theys@kayak.com"}]
+requires-python = ">=3.9"
+readme = "README.rst"
+license = "Apache-2.0"
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: PL/SQL",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Operating System :: POSIX",
+    "Operating System :: MacOS :: MacOS X",
+    "Operating System :: Microsoft :: Windows",
+]
+keywords = [
+    "pypika", "python", "query", "builder", "querybuilder", "sql", "mysql",
+    "postgres", "psql", "oracle", "vertica", "aggregated", "relational",
+    "database", "rdbms", "business analytics", "bi", "data science",
+    "analysis", "pandas", "orm", "object mapper",
+]
+dependencies = [
+    "typing-extensions>=4.5.0; python_version < '3.11'",
+]
+
+[dependency-groups]
+dev = [
+    { include-group = "tests" },
+    { include-group = "docs" },
+]
+docs = [
+    # Documentation
+    "Sphinx>=7.0.0",
+    "sphinx-rtd-theme>=2.0.0",
+    "bumpversion==0.5.3",
+    "jinja2>=3.0.0",
+    "numpydoc>=1.6.0",
+]
+tests = [
+    # Testing
+    "parameterized>=0.9.0",
+    "coverage>=7.0.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/kayak/pypika"
+Repository = "https://github.com/kayak/pypika"
+
+[build-system]
+requires = ["pdm-backend"]
+build-backend = "pdm.backend"
+
+[tool.pdm.version]
+source = "file"
+path = "pypika/__init__.py"
+
+[tool.pdm.build]
+excludes = ["./**/.git", "./**/.*_cache", "pypika/tests"]
+includes = ["pypika", "README.rst", "LICENSE.txt"]
+
 [tool.black]
 line-length = 120
 skip-string-normalization = true
-target-version = ['py38', 'py39', 'py310', 'py311']
+target-version = ['py39', 'py310', 'py311', 'py312', 'py313', 'py314']
 force-exclude = '''
 (
   /(
