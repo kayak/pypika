@@ -776,11 +776,12 @@ class Field(Criterion, JSON):
 
         # Need to add namespace if the table has an alias
         if self.table and (with_namespace or self.table.alias):
-            table_name = self.table.get_table_name()
-            field_sql = "{namespace}.{name}".format(
-                namespace=format_quotes(table_name, quote_char),
-                name=field_sql,
-            )
+            namespace = format_quotes(self.table.get_table_name(), quote_char)
+            schemas = kwargs.get("field_schemas")
+            if schemas and self.table in schemas:
+                schema = schemas[self.table].get_sql(quote_char=quote_char)
+                namespace = f"{schema}.{namespace}"
+            field_sql = f"{namespace}.{field_sql}"
 
         if with_alias:
             field_alias = getattr(self, "alias", None)
@@ -1644,7 +1645,10 @@ class Function(Criterion):
         dialect = kwargs.pop("dialect", None)
 
         # FIXME escape
-        function_sql = self.get_function_sql(with_namespace=with_namespace, quote_char=quote_char, dialect=dialect)
+        function_kwargs = dict(with_namespace=with_namespace, quote_char=quote_char, dialect=dialect)
+        if "field_schemas" in kwargs:
+            function_kwargs["field_schemas"] = kwargs["field_schemas"]
+        function_sql = self.get_function_sql(**function_kwargs)
 
         if self.schema is not None:
             function_sql = "{schema}.{function}".format(

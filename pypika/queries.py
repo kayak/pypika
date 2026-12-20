@@ -1319,6 +1319,27 @@ class QueryBuilder(Selectable, Term):
             return ""
 
         has_joins = bool(self._joins)
+        outer_schemas = kwargs.pop("field_schemas", {})
+        if has_joins or outer_schemas:
+            # Preserve correlated references, but let a local FROM or JOIN shadow the outer table.
+            sources = self._from + [join.item for join in self._joins]
+            schemas = {table: schema for table, schema in outer_schemas.items() if table not in sources}
+            # Some dialects (including SQLite) accept table.* but not schema.table.*.
+            star_names = {table.get_table_name() for table in self._select_star_tables if isinstance(table, Table)}
+            seen = {}
+            for table in sources:
+                if not isinstance(table, Table) or table.alias or table._schema is None:
+                    continue
+                name = table.get_table_name()
+                if name in star_names:
+                    continue
+                previous = seen.setdefault(name, table)
+                if previous._schema != table._schema:
+                    schemas[previous] = previous._schema
+                    schemas[table] = table._schema
+            if schemas:
+                kwargs["field_schemas"] = schemas
+
         has_multiple_from_clauses = 1 < len(self._from)
         has_subquery_from_clause = 0 < len(self._from) and isinstance(self._from[0], QueryBuilder)
         has_reference_to_foreign_table = self._foreign_table

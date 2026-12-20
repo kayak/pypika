@@ -177,6 +177,21 @@ A schema can also be specified. Tables can be referenced as attributes on the sc
 
     SELECT id,phone FROM views.customers
 
+When joining unaliased tables with the same name in different schemas,
+PyPika qualifies named columns with their schemas.
+
+.. code-block:: python
+
+    from pypika import Query, Table
+
+    live = Table('orders', schema='main')
+    old = Table('orders', schema='archive')
+    q = Query.from_(live).join(old).on(live.id == old.id).select(live.name, old.name)
+
+For a table wildcard such as ``old.star``, assign distinct table aliases
+before building the query. PyPika leaves those table references unchanged
+because some databases, including SQLite, do not accept ``schema.table.*``.
+
 Also references to databases can be used. Schemas can be referenced as attributes on the database.
 
 .. code-block:: python
