@@ -455,6 +455,67 @@ class JoinBehaviorTests(unittest.TestCase):
             str(q),
         )
 
+    def test_join_same_name_in_different_schemas(self):
+        live = Table("orders", schema="main")
+        old = Table("orders", schema="archive")
+        q = Query.from_(live).join(old).on(live.id == old.id).select(live.name, old.name)
+
+        self.assertEqual(
+            'SELECT "main"."orders"."name","archive"."orders"."name" FROM "main"."orders" '
+            'JOIN "archive"."orders" ON "main"."orders"."id"="archive"."orders"."id"',
+            str(q),
+        )
+        self.assertEqual('SELECT "name" FROM "archive"."orders"', str(Query.from_(old).select(old.name)))
+
+    def test_join_same_name_in_different_schemas_respects_aliases(self):
+        live = Table("orders", schema="main")
+        old = Table("orders", schema="archive").as_("previous")
+        q = Query.from_(live).join(old).on(live.id == old.id).select(live.star, old.name)
+
+        self.assertEqual(
+            'SELECT "orders".*,"previous"."name" FROM "main"."orders" '
+            'JOIN "archive"."orders" "previous" ON "orders"."id"="previous"."id"',
+            str(q),
+        )
+
+    def test_join_same_name_in_different_schemas_correlated_subquery(self):
+        live = Table("orders", schema="main")
+        old = Table("orders", schema="archive")
+        other = Table("customers").as_("orders2")
+        changed = Query.from_(other).select(other.id).where(other.name != old.name)
+        q = Query.from_(live).join(old).on(live.id == old.id).select(fn.Count(old.id)).where(old.id.isin(changed))
+
+        self.assertEqual(
+            'SELECT COUNT("archive"."orders"."id") FROM "main"."orders" JOIN "archive"."orders" '
+            'ON "main"."orders"."id"="archive"."orders"."id" WHERE "archive"."orders"."id" IN '
+            '(SELECT "orders2"."id" FROM "customers" "orders2" WHERE "orders2"."name"<>"archive"."orders"."name")',
+            str(q),
+        )
+
+    def test_join_same_name_in_different_schemas_scopes_local_fields(self):
+        live = Table("orders", schema="main")
+        old = Table("orders", schema="archive")
+        other = Table("customers")
+        ids = Query.from_(live).join(other).on(live.id == other.id).select(live.id)
+        q = Query.from_(live).join(old).on(live.id == old.id).select(old.name).where(old.id.isin(ids))
+
+        self.assertEqual(
+            'SELECT "archive"."orders"."name" FROM "main"."orders" JOIN "archive"."orders" '
+            'ON "main"."orders"."id"="archive"."orders"."id" WHERE "archive"."orders"."id" IN '
+            '(SELECT "orders"."id" FROM "main"."orders" JOIN "customers" ON "orders"."id"="customers"."id")',
+            str(q),
+        )
+
+    def test_join_same_name_in_different_schemas_keeps_table_star(self):
+        live = Table("orders", schema="main")
+        old = Table("orders", schema="archive")
+        q = Query.from_(live).join(old).on(live.active_id == old.old_id).select(old.star)
+
+        self.assertEqual(
+            'SELECT "orders".* FROM "main"."orders" JOIN "archive"."orders" ON "orders"."active_id"="orders"."old_id"',
+            str(q),
+        )
+
     def test_join_same_table_with_prefixes(self):
         table1 = Table("abc").as_("x")
         table2 = Table("abc").as_("y")
