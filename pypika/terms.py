@@ -1360,7 +1360,7 @@ class ArithmeticExpression(Term):
         if left_op is None:
             # If the left expression is a single item.
             return False
-        if curr_op in (Arithmetic.lshift, Arithmetic.rshift) or left_op in (Arithmetic.lshift, Arithmetic.rshift):
+        if self._involves_shift(curr_op, left_op):
             # Preserve explicit nesting without relying on dialect-specific shift precedence.
             return True
         if curr_op in self.add_order:
@@ -1371,6 +1371,11 @@ class ArithmeticExpression(Term):
         # Otherwise, no parentheses are necessary:
         # e.g. A * B / ..., A / B / ...
         return left_op in self.add_order
+
+    _SHIFT = frozenset({Arithmetic.lshift, Arithmetic.rshift})
+
+    def _involves_shift(self, curr_op, other_op) -> bool:
+        return curr_op in self._SHIFT or other_op in self._SHIFT
 
     def right_needs_parens(self, curr_op, right_op) -> bool:
         """
@@ -1384,7 +1389,7 @@ class ArithmeticExpression(Term):
         if right_op is None:
             # If the right expression is a single item.
             return False
-        if curr_op in (Arithmetic.lshift, Arithmetic.rshift) or right_op in (Arithmetic.lshift, Arithmetic.rshift):
+        if self._involves_shift(curr_op, right_op):
             return True
         if curr_op == Arithmetic.add:
             return False
