@@ -47,6 +47,80 @@ class SnowflakeQuery(Query):
         return SnowflakeDropQueryBuilder().drop_table(table)
 
 
+class LateralFlatten(Selectable):
+    """Snowflake ``LATERAL FLATTEN(...)`` table function selectable.
+
+    Can be passed to :meth:`SnowflakeQueryBuilder.from_` (allowing field access
+    such as ``f.value``, ``f.key``, ``f.path``) or added via
+    :meth:`SnowflakeQueryBuilder.lateral_flatten`.
+    """
+
+    VALID_MODES = ("OBJECT", "ARRAY", "BOTH")
+
+    def __init__(
+        self,
+        input: Term,
+        path: str | None = None,
+        outer: bool | None = None,
+        recursive: bool | None = None,
+        mode: str | None = None,
+        alias: str | None = None,
+    ) -> None:
+        super().__init__(alias=alias)
+        if mode is not None:
+            normalized_mode = mode.upper()
+            if normalized_mode not in self.VALID_MODES:
+                raise ValueError(
+                    f"Invalid flatten mode {mode!r}. Expected one of: {', '.join(sorted(self.VALID_MODES))}."
+                )
+            mode = normalized_mode
+
+        self._input = input
+        self._path = path
+        self._outer = outer
+        self._recursive = recursive
+        self._mode = mode
+
+    def nodes_(self):
+        yield self
+        yield from self._input.nodes_()
+
+    @builder
+    def replace_table(self, current_table: Table | None, new_table: Table | None) -> None:
+        self._input = self._input.replace_table(current_table, new_table)
+
+    def get_sql(
+        self,
+        with_alias: bool = False,
+        quote_char: str | None = None,
+        alias_quote_char: str | None = None,
+        **kwargs: Any,
+    ) -> str:
+        # _from_sql swallows with_namespace, so qualify input fields explicitly
+        # to avoid ambiguous references against other tables in the FROM clause.
+        input_kwargs = {**kwargs, "with_namespace": True}
+        args = [f"input => {self._input.get_sql(quote_char=quote_char, **input_kwargs)}"]
+        if self._path is not None:
+            args.append(f"path => {ValueWrapper(self._path).get_sql(quote_char=quote_char, **kwargs)}")
+        if self._outer is not None:
+            args.append(f"outer => {'TRUE' if self._outer else 'FALSE'}")
+        if self._recursive is not None:
+            args.append(f"recursive => {'TRUE' if self._recursive else 'FALSE'}")
+        if self._mode is not None:
+            args.append(f"mode => {ValueWrapper(self._mode).get_sql(quote_char=quote_char, **kwargs)}")
+
+        sql = f"LATERAL FLATTEN({', '.join(args)})"
+        if with_alias:
+            return format_alias_sql(
+                sql,
+                self.alias,
+                quote_char=quote_char,
+                alias_quote_char=alias_quote_char,
+                **kwargs,
+            )
+        return sql
+
+
 class SnowflakeQueryBuilder(QueryBuilder):
     QUOTE_CHAR = None
     ALIAS_QUOTE_CHAR = '"'
@@ -55,6 +129,35 @@ class SnowflakeQueryBuilder(QueryBuilder):
 
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(dialect=Dialects.SNOWFLAKE, **kwargs)
+
+    @builder
+    def lateral_flatten(
+        self,
+        input: Term,
+        path: str | None = None,
+        outer: bool | None = None,
+        recursive: bool | None = None,
+        mode: str | None = None,
+        alias: str | None = None,
+    ) -> None:
+        """Append a Snowflake ``LATERAL FLATTEN(...)`` clause to the FROM clause.
+
+        >>> from pypika import Table, Field
+        >>> orders = Table("orders")
+        >>> q = SnowflakeQuery.from_(orders).lateral_flatten(orders.items, outer=True, alias="f").select(orders.id, Field("value", table="f"))
+        >>> str(q)
+        'SELECT orders.id,f.value FROM orders,LATERAL FLATTEN(input => orders.items, outer => TRUE) "f"'
+        """
+        self._from.append(
+            LateralFlatten(
+                input,
+                path=path,
+                outer=outer,
+                recursive=recursive,
+                mode=mode,
+                alias=alias,
+            )
+        )
 
 
 class SnowflakeCreateQueryBuilder(CreateQueryBuilder):
