@@ -651,7 +651,7 @@ class PostgreSQLQueryBuilder(QueryBuilder):
                 raise QueryException("You can't return from other tables")
 
     def _set_returns_for_star(self) -> None:
-        self._returns = [returning for returning in self._returns if not hasattr(returning, "table")]
+        self._returns = [returning for returning in self._returns if not isinstance(returning, Field)]
         self._return_star = True
 
     def _return_field(self, term: str | Field) -> None:

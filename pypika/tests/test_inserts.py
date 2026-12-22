@@ -492,6 +492,17 @@ class PostgresInsertIntoReturningTests(unittest.TestCase):
 
         self.assertEqual('INSERT INTO "abc" VALUES (1) RETURNING *,"f1"+"f2"', str(query))
 
+    def test_insert_returning_star_keeps_json_operation(self):
+        for star in ("*", self.table_abc.star):
+            with self.subTest(star=star):
+                query = (
+                    PostgreSQLQuery.into(self.table_abc)
+                    .insert(1)
+                    .returning(self.table_abc.foo.get_json_value("k"), star)
+                )
+
+                self.assertEqual('INSERT INTO "abc" VALUES (1) RETURNING "foo"->\'k\',*', str(query))
+
     def test_insert_all_columns_multi_rows_chained_returning_star(self):
         query = (
             PostgreSQLQuery.into(self.table_abc)

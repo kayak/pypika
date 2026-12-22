@@ -25,7 +25,7 @@ from pypika import (
 )
 from pypika import Field as F
 from pypika import functions as fn
-from pypika.terms import Star, ValueWrapper
+from pypika.terms import PseudoColumn, Star, ValueWrapper
 
 __author__ = "Timothy Heys"
 __email__ = "theys@kayak.com"
@@ -101,6 +101,27 @@ class SelectTests(unittest.TestCase):
         q = Query.from_("abc").select("foo").select("*")
 
         self.assertEqual('SELECT * FROM "abc"', str(q))
+
+    def test_select__star__keeps_expressions(self):
+        t = Table("abc")
+
+        q = Query.from_(t).select(fn.Count("*"), t.foo + 1, PseudoColumn("ROWID"), 1, "*")
+
+        self.assertEqual('SELECT COUNT(*),"foo"+1,ROWID,1,* FROM "abc"', str(q))
+
+    def test_select__star__replaces_fields_only(self):
+        t = Table("abc")
+
+        q = Query.from_(t).select(t.foo, fn.Lower(t.bar), t.star, "*")
+
+        self.assertEqual('SELECT LOWER("bar"),* FROM "abc"', str(q))
+
+    def test_select__table_star__keeps_json_operation(self):
+        t = Table("abc")
+
+        q = Query.from_(t).select(t.foo.get_json_value("k"), Star())
+
+        self.assertEqual('SELECT "foo"->\'k\',* FROM "abc"', str(q))
 
     def test_select__distinct__single(self):
         q = Query.from_("abc").select("foo").distinct()
