@@ -36,6 +36,18 @@ class SelectTests(unittest.TestCase):
 
         self.assertEqual('SELECT TOP (10) "def" FROM "abc"', str(q))
 
+    def test_top_zero_select(self):
+        for value in (0, "0"):
+            with self.subTest(value=value):
+                q = MSSQLQuery.from_("abc").select("def").top(value)
+
+                self.assertEqual('SELECT TOP (0) "def" FROM "abc"', str(q))
+
+    def test_top_zero_percent_select(self):
+        q = MSSQLQuery.from_("abc").select("def").top(0, percent=True)
+
+        self.assertEqual('SELECT TOP (0) PERCENT "def" FROM "abc"', str(q))
+
     def test_top_with_ties_select(self):
         q = MSSQLQuery.from_("abc").select("def").top(10, with_ties=True)
 
