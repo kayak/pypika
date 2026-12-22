@@ -4,6 +4,7 @@ import unittest
 from pypika import (
     Case,
     CaseException,
+    CustomFunction,
     DatePart,
     Query,
     Schema,
@@ -21,6 +22,19 @@ __email__ = "theys@kayak.com"
 
 
 class FunctionTests(unittest.TestCase):
+    def test_aliased_table_argument_in_join(self):
+        products = T("products")
+        orders = T("orders", schema="shop").as_('my"orders')
+        row_to_json = CustomFunction("row_to_json", ["record"])
+
+        q = Q.from_(products).join(orders).on(products.id == orders.product_id).select(row_to_json(orders).as_("data"))
+
+        self.assertEqual(
+            'SELECT row_to_json("my""orders") "data" FROM "products" JOIN "shop"."orders" "my""orders" '
+            'ON "products"."id"="my""orders"."product_id"',
+            str(q),
+        )
+
     def test_dialect_propagation(self):
         func = fn.Function("func", ["a"], ["b"])
         self.assertEqual("func(ARRAY['a'],ARRAY['b'])", func.get_sql(dialect=Dialects.POSTGRESQL))
@@ -429,6 +443,19 @@ class ArithmeticTests(unittest.TestCase):
 
 
 class AggregationTests(unittest.TestCase):
+    def test__count__aliased_table(self):
+        products = T("products").as_("p")
+        q = Q.from_(products).select(fn.Count(products))
+
+        self.assertEqual('SELECT COUNT("p") FROM "products" "p"', str(q))
+        self.assertEqual("SELECT COUNT(p) FROM products p", q.get_sql(quote_char=None))
+
+    def test__count__unaliased_table(self):
+        products = T("products", schema="shop")
+        q = Q.from_(products).select(fn.Count(products))
+
+        self.assertEqual('SELECT COUNT("shop"."products") FROM "shop"."products"', str(q))
+
     def test__count(self):
         q = Q.from_("abc").select(fn.Count(F("foo")))
 

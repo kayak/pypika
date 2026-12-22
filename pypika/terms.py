@@ -1622,18 +1622,20 @@ class Function(Criterion):
         return arg.get_sql(with_alias=False, **kwargs) if hasattr(arg, "get_sql") else str(arg)
 
     def get_function_sql(self, **kwargs: Any) -> str:
+        from pypika.queries import Table
+
+        def render_arg(arg: Any) -> str:
+            if isinstance(arg, Table) and arg.alias is not None:
+                return format_quotes(arg.alias, kwargs.get("quote_char"))
+            if hasattr(arg, "get_sql"):
+                return arg.get_sql(with_alias=False, subquery=True, **kwargs)
+            return self.get_arg_sql(arg, **kwargs)
+
         special_params_sql = self.get_special_params_sql(**kwargs)
 
         return "{name}({args}{special})".format(
             name=self.name,
-            args=",".join(
-                (
-                    p.get_sql(with_alias=False, subquery=True, **kwargs)
-                    if hasattr(p, "get_sql")
-                    else self.get_arg_sql(p, **kwargs)
-                )
-                for p in self.args
-            ),
+            args=",".join(render_arg(p) for p in self.args),
             special=(" " + special_params_sql) if special_params_sql else "",
         )
 
