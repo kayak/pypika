@@ -21,7 +21,6 @@ from pypika.terms import (
     Term,
     Tuple,
     ValueWrapper,
-    _StarWithExclusions,
 )
 from pypika.utils import (
     JoinException,
@@ -1195,7 +1194,7 @@ class QueryBuilder(Selectable, Term):
 
         if term == "*":
             self._select_star = True
-            self._selects = [select for select in self._selects if isinstance(select, _StarWithExclusions)] + [Star()]
+            self._selects = [select for select in self._selects if not isinstance(select, Field)] + [Star()]
             return
 
         self._select_field(Field(term, table=self._from[0]))
@@ -1211,7 +1210,7 @@ class QueryBuilder(Selectable, Term):
 
         if isinstance(term, Star):
             self._selects = [
-                select for select in self._selects if not hasattr(select, "table") or term.table != select.table
+                select for select in self._selects if not isinstance(select, Field) or term.table != select.table
             ]
             self._select_star_tables.add(term.table)
 
