@@ -5,6 +5,7 @@ from pypika import (
     Query,
     Tables,
 )
+from pypika import functions as fn
 
 
 class ImmutabilityTests(unittest.TestCase):
@@ -97,3 +98,29 @@ class ImmutabilityTests(unittest.TestCase):
         query0 = Query.from_(self.table_a, immutable=False)
         query1 = query0.select(self.table_a.foo)
         self.assertIs(query0, query1)
+
+    def test_rollup_keeps_branches_independent(self):
+        base = Query.from_(self.table_a).select(fn.Sum(self.table_a.v)).rollup(self.table_a.foo)
+        first, second = base.rollup(self.table_a.bar), base.rollup(self.table_a.buz)
+
+        sql = 'SELECT SUM("v") FROM "a" GROUP BY ROLLUP({})'
+        self.assertEqual(sql.format('"foo"'), str(base))
+        self.assertEqual(sql.format('"foo","bar"'), str(first))
+        self.assertEqual(sql.format('"foo","buz"'), str(second))
+
+    def test_create_table_keeps_branches_independent(self):
+        base = Query.create_table("a").columns("foo", "bar")
+        columns, unique, period = base.columns("buz"), base.unique("foo"), base.period_for("p", "foo", "bar")
+
+        self.assertEqual('CREATE TABLE "a" ("foo","bar")', str(base))
+        self.assertEqual('CREATE TABLE "a" ("foo","bar","buz")', str(columns))
+        self.assertEqual('CREATE TABLE "a" ("foo","bar",UNIQUE ("foo"))', str(unique))
+        self.assertEqual('CREATE TABLE "a" ("foo","bar",PERIOD FOR "p" ("foo","bar"))', str(period))
+
+    def test_create_index_keeps_branches_independent(self):
+        base = Query.create_index("idx").on("a").columns("foo")
+        first, second = base.columns("bar"), base.columns("buz")
+
+        self.assertEqual("CREATE INDEX idx ON a(foo)", str(base))
+        self.assertEqual("CREATE INDEX idx ON a(foo, bar)", str(first))
+        self.assertEqual("CREATE INDEX idx ON a(foo, buz)", str(second))
