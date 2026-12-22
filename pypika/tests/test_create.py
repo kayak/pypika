@@ -176,6 +176,11 @@ class CreateTableTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             Query.create_table(self.new_table).as_select("abc")
 
+    def test_create_table_with_foreign_key_and_string_reference_table(self):
+        q = Query.create_table("abc").columns(Column("a", "INT")).foreign_key(["a"], "efg", ["c"])
+
+        self.assertEqual('CREATE TABLE "abc" ("a" INT,FOREIGN KEY ("a") REFERENCES "efg" ("c"))', str(q))
+
 
 class CreateIndexTests(unittest.TestCase):
     new_index = Index("abc")
