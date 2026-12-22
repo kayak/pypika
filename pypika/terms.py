@@ -258,12 +258,12 @@ class Term(Node):
     def all_(self) -> All:
         return All(self)
 
-    def isin(self, arg: list | tuple | set | frozenset | Term | queries.Table) -> ContainsCriterion:
-        if isinstance(arg, (list, tuple, set, frozenset)):
+    def isin(self, arg: Iterable[Any] | Term | queries.Table) -> ContainsCriterion:
+        if isinstance(arg, Iterable) and not isinstance(arg, (str, bytes, Term)):
             return ContainsCriterion(self, Tuple(*[self.wrap_constant(value) for value in arg]))
-        return ContainsCriterion(self, arg)
+        return ContainsCriterion(self, arg)  # type: ignore[arg-type]
 
-    def notin(self, arg: list | tuple | set | frozenset | Term | queries.Table) -> ContainsCriterion:
+    def notin(self, arg: Iterable[Any] | Term | queries.Table) -> ContainsCriterion:
         return self.isin(arg).negate()
 
     def bin_regex(self, pattern: str) -> BasicCriterion:

@@ -552,6 +552,27 @@ class IsInTests(unittest.TestCase):
         self.assertEqual("\"foo\" IN ('a','b')", str(c1))
         self.assertEqual("\"isin\".\"foo\" IN ('a','b')", str(c2))
 
+    def test__in_range(self):
+        c = Field("foo").isin(range(3))
+
+        self.assertEqual('"foo" IN (0,1,2)', str(c))
+
+    def test__in_dict_keys_and_values(self):
+        values = {"a": 1, "b": 2}
+
+        self.assertEqual("\"foo\" IN ('a','b')", str(Field("foo").isin(values.keys())))
+        self.assertEqual('"foo" IN (1,2)', str(Field("foo").isin(values.values())))
+
+    def test__in_generator(self):
+        c = Field("foo").isin(i * 2 for i in range(3))
+
+        self.assertEqual('"foo" IN (0,2,4)', str(c))
+
+    def test__notin_range(self):
+        c = Field("foo").notin(range(3))
+
+        self.assertEqual('"foo" NOT IN (0,1,2)', str(c))
+
     def test__in_date(self):
         c1 = Field("foo").isin([date(2000, 1, 1), date(2000, 12, 31)])
         c2 = Field("foo", table=self.t).isin([date(2000, 1, 1), date(2000, 12, 31)])
