@@ -16,6 +16,22 @@ class SelectTests(unittest.TestCase):
 
         self.assertEqual('UPDATE "abc" SET "foo"=\'bar\\\'', str(q))
 
+    def test_booleans_are_rendered_as_bits(self):
+        # SQL Server has no TRUE/FALSE literals, booleans are stored as BIT
+        q = MSSQLQuery.from_(self.table_abc).select(self.table_abc.foo).where(self.table_abc.bar == True)
+
+        self.assertEqual('SELECT "foo" FROM "abc" WHERE "bar"=1', str(q))
+
+    def test_insert_booleans_as_bits(self):
+        q = MSSQLQuery.into(self.table_abc).columns("foo", "bar").insert(True, False)
+
+        self.assertEqual('INSERT INTO "abc" ("foo","bar") VALUES (1,0)', str(q))
+
+    def test_update_booleans_as_bits(self):
+        q = MSSQLQuery.update(self.table_abc).set("foo", False)
+
+        self.assertEqual('UPDATE "abc" SET "foo"=0', str(q))
+
     def test_normal_select(self):
         q = MSSQLQuery.from_("abc").select("def")
 

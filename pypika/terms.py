@@ -527,6 +527,9 @@ class ValueWrapper(Term):
                 value = escape_backslashes(value, kwargs.get("dialect"))
             return format_quotes(value, quote_char)
         if isinstance(value, bool):
+            # SQL Server has no boolean literals, booleans are stored as BIT
+            if kwargs.get("dialect") == Dialects.MSSQL:
+                return str(int(value))
             return str.lower(str(value))
         if isinstance(value, (uuid.UUID, IPv4Address, IPv6Address)):
             return cls.get_formatted_value(str(value), **kwargs)
