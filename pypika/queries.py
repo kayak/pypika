@@ -1072,7 +1072,9 @@ class QueryBuilder(Selectable, Term):
 
         elif 0 < len(self._groupbys) and isinstance(self._groupbys[-1], Rollup):
             # If a rollup was added last, then append the new terms to the previous rollup
-            self._groupbys[-1].args += terms
+            rollup = copy(self._groupbys[-1])
+            rollup.args = rollup.args + terms
+            self._groupbys[-1] = rollup
 
         else:
             self._groupbys.append(Rollup(*terms))
@@ -1859,6 +1861,14 @@ class CreateQueryBuilder:
         self._foreign_key_on_update: ReferenceOption = None
         self._foreign_key_on_delete: ReferenceOption = None
 
+    def __copy__(self) -> CreateQueryBuilder:
+        newone = type(self).__new__(type(self))
+        newone.__dict__.update(self.__dict__)
+        newone._columns = copy(self._columns)
+        newone._period_fors = copy(self._period_fors)
+        newone._uniques = copy(self._uniques)
+        return newone
+
     def _set_kwargs_defaults(self, kwargs: dict) -> None:
         kwargs.setdefault("quote_char", self.QUOTE_CHAR)
         kwargs.setdefault("secondary_quote_char", self.SECONDARY_QUOTE_CHAR)
@@ -2185,6 +2195,12 @@ class CreateIndexBuilder:
         self._wheres = None
         self._is_unique = False
         self._if_not_exists = False
+
+    def __copy__(self) -> CreateIndexBuilder:
+        newone = type(self).__new__(type(self))
+        newone.__dict__.update(self.__dict__)
+        newone._columns = copy(self._columns)
+        return newone
 
     @builder
     def create_index(self, index: str | Index) -> None:
