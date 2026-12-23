@@ -1039,6 +1039,29 @@ class UnionTests(unittest.TestCase):
         with self.assertRaises(SetOperationException):
             str(query1 + query2)
 
+    def test_star_select_skips_field_count_check(self):
+        star_query = Query.from_(self.table1).select("*")
+        table_star_query = Query.from_(self.table1).select(self.table1.star)
+        excluding_star_query = Query.from_(self.table1).select(self.table1.star.exclude("foo"))
+        query2 = Query.from_(self.table2).select(self.table2.fiz, self.table2.buz)
+
+        self.assertEqual(
+            '(SELECT * FROM "abc") UNION ALL (SELECT "fiz","buz" FROM "efg")',
+            str(star_query * query2),
+        )
+        self.assertEqual(
+            '(SELECT "fiz","buz" FROM "efg") UNION (SELECT * FROM "abc")',
+            str(query2 + table_star_query),
+        )
+        self.assertEqual(
+            '(SELECT * FROM "abc") UNION ((SELECT "fiz","buz" FROM "efg") UNION (SELECT "fiz","buz" FROM "efg"))',
+            str(star_query + (query2 + query2)),
+        )
+        self.assertEqual(
+            '(SELECT "abc".* EXCLUDE ("foo") FROM "abc") UNION (SELECT "fiz","buz" FROM "efg")',
+            str(excluding_star_query + query2),
+        )
+
     def test_mysql_query_wraps_unioned_queries(self):
         query1 = MySQLQuery.from_(self.table1).select(self.table1.foo)
         query2 = Query.from_(self.table2).select(self.table2.bar)

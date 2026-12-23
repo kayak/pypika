@@ -688,7 +688,12 @@ class _SetOperation(Selectable, Term):
                 if isinstance(set_operation_query, _SetOperation)
                 else set_operation_query._selects
             )
-            if len(self.base_query._selects) != len(set_operation_selects):
+            # A wildcard expands to an unknown number of columns, so the counts can only be compared without one
+            has_wildcard = any(
+                isinstance(select, (Star, _StarWithExclusions))
+                for select in [*self.base_query._selects, *set_operation_selects]
+            )
+            if not has_wildcard and len(self.base_query._selects) != len(set_operation_selects):
                 raise SetOperationException(
                     "Queries must have an equal number of select statements in a set operation."
                     "\n\nMain Query:\n{query1}\n\nSet Operations Query:\n{query2}".format(
