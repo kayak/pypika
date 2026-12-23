@@ -544,7 +544,7 @@ class PostgreSQLQueryBuilder(QueryBuilder):
 
     @builder
     def using(self, table: Selectable | str) -> None:
-        self._using.append(table)
+        self._using.append(Table(table) if isinstance(table, str) else table)
 
     def _distinct_sql(self, **kwargs: Any) -> str:
         if self._distinct_on:
