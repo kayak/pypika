@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import abc
 
-from pypika.terms import Function
+from pypika.enums import Dialects
+from pypika.terms import Function, ValueWrapper
 from pypika.utils import format_alias_sql
 
 
@@ -25,10 +26,10 @@ class _AbstractSearchString(Function, metaclass=abc.ABCMeta):
             else:
                 args.append(str(p))
 
-        sql = "{name}({args},'{pattern}')".format(
+        sql = "{name}({args},{pattern})".format(
             name=self.name,
             args=",".join(args),
-            pattern=self._pattern,
+            pattern=ValueWrapper(f"{self._pattern}").get_sql(dialect=Dialects.CLICKHOUSE),
         )
         return format_alias_sql(sql, self.alias, **kwargs)
 
@@ -73,7 +74,7 @@ class _AbstractMultiSearchString(Function, metaclass=abc.ABCMeta):
         sql = "{name}({args},[{patterns}])".format(
             name=self.name,
             args=",".join(args),
-            patterns=",".join(["'%s'" % i for i in self._patterns]),
+            patterns=",".join([ValueWrapper(str(i)).get_sql(dialect=Dialects.CLICKHOUSE) for i in self._patterns]),
         )
         return format_alias_sql(sql, self.alias, **kwargs)
 
