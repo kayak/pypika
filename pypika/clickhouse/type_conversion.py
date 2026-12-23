@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from pypika.enums import Dialects
 from pypika.terms import (
     Field,
     Function,
+    ValueWrapper,
 )
 from pypika.utils import format_alias_sql
 
@@ -22,9 +24,13 @@ class ToFixedString(Function):
         self.args = ()
 
     def get_sql(self, with_alias=False, with_namespace=False, quote_char=None, dialect=None, **kwargs):
+        field = self._field
+        if not isinstance(field, Field):
+            field = ValueWrapper(str(field)).get_sql(dialect=Dialects.CLICKHOUSE)
+
         sql = "{name}({field},{length})".format(
             name=self.name,
-            field=self._field if isinstance(self._field, Field) else "'%s'" % str(self._field),
+            field=field,
             length=self._length,
         )
         return format_alias_sql(sql, self.alias, **kwargs)
