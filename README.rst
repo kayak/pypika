@@ -684,12 +684,10 @@ Example of a correlated subquery in the `SELECT`
 Unions
 """"""
 
-Both ``UNION`` and ``UNION ALL`` are supported. ``UNION DISTINCT`` is synonymous with ``UNION`` so |Brand| does not
-provide a separate function for it.  Unions require that queries have the same number of ``SELECT`` clauses so
-trying to cast a unioned query to string will throw a ``SetOperationException`` if the column sizes are mismatched.
+Use ``union()`` or ``+`` to combine results and remove duplicates. For dialects such as BigQuery that require
+the explicit ``UNION DISTINCT`` syntax, use ``union_distinct()``. To keep duplicates, use ``union_all()`` or ``*``.
 
-To create a union query, use either the ``Query.union()`` method or `+` operator with two query instances. For a
-union all, use ``Query.union_all()`` or the `*` operator.
+Each query must select the same number of columns. Otherwise, rendering the union raises a ``SetOperationException``.
 
 .. code-block:: python
 
@@ -703,6 +701,18 @@ union all, use ``Query.union_all()`` or the `*` operator.
 .. code-block:: sql
 
     SELECT "created_time","foo","bar" FROM "provider_a" UNION SELECT "created_time","fiz","buz" FROM "provider_b"
+
+To emit ``UNION DISTINCT`` explicitly:
+
+.. code-block:: python
+
+    a = Query.from_('provider_a').select('id')
+    b = Query.from_('provider_b').select('id')
+    q = a.union_distinct(b).get_sql(quote_char=None)
+
+.. code-block:: sql
+
+    (SELECT id FROM provider_a) UNION DISTINCT (SELECT id FROM provider_b)
 
 Intersect
 """""""""

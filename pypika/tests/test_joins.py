@@ -929,6 +929,27 @@ class UnionTests(unittest.TestCase):
             str(query1.union(query2).union(query3).union(query4)),
         )
 
+    def test_union_distinct(self):
+        query1 = Query.from_(self.table1).select(self.table1.foo)
+        query2 = Query.from_(self.table2).select(self.table2.bar)
+
+        self.assertEqual(
+            "(SELECT foo FROM abc) UNION DISTINCT (SELECT bar FROM efg)",
+            query1.union_distinct(query2).get_sql(quote_char=None),
+        )
+
+    def test_union_distinct_multiple(self):
+        query1 = Query.from_(self.table1).select(self.table1.foo)
+        query2 = Query.from_(self.table2).select(self.table2.bar)
+        query3 = Query.from_("hij").select("baz")
+
+        self.assertEqual(
+            '(SELECT "foo" FROM "abc") UNION DISTINCT '
+            '(SELECT "bar" FROM "efg") UNION DISTINCT '
+            '(SELECT "baz" FROM "hij")',
+            str(query1.union_distinct(query2).union_distinct(query3)),
+        )
+
     def test_union_all(self):
         query1 = Query.from_(self.table1).select(self.table1.foo)
         query2 = Query.from_(self.table2).select(self.table2.bar)

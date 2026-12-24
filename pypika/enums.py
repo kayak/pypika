@@ -81,6 +81,7 @@ class ReferenceOption(Enum):
 
 class SetOperation(Enum):
     union = "UNION"
+    union_distinct = "UNION DISTINCT"
     union_all = "UNION ALL"
     intersect = "INTERSECT"
     except_of = "EXCEPT"

@@ -638,6 +638,10 @@ class _SetOperation(Selectable, Term):
         self._set_operation.append((SetOperation.union, other))
 
     @builder
+    def union_distinct(self, other: QueryBuilder | _SetOperation) -> None:
+        self._set_operation.append((SetOperation.union_distinct, other))
+
+    @builder
     def union_all(self, other: Selectable) -> None:
         self._set_operation.append((SetOperation.union_all, other))
 
@@ -1142,6 +1146,10 @@ class QueryBuilder(Selectable, Term):
     @builder
     def union(self, other: QueryBuilder | _SetOperation) -> _SetOperation:
         return _SetOperation(self, other, SetOperation.union, wrapper_cls=self._wrapper_cls)
+
+    @builder
+    def union_distinct(self, other: QueryBuilder | _SetOperation) -> _SetOperation:
+        return _SetOperation(self, other, SetOperation.union_distinct, wrapper_cls=self._wrapper_cls)
 
     @builder
     def union_all(self, other: QueryBuilder | _SetOperation) -> _SetOperation:
