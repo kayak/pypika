@@ -1091,7 +1091,7 @@ class QueryBuilder(Selectable, Term):
         if isinstance(item, Table):
             return Joiner(self, item, how, type_label="table")
 
-        elif isinstance(item, QueryBuilder):
+        elif isinstance(item, (QueryBuilder, _SetOperation)):
             if item.alias is None:
                 self._tag_subquery(item)
             return Joiner(self, item, how, type_label="subquery")
@@ -1260,7 +1260,7 @@ class QueryBuilder(Selectable, Term):
                 return False
         return True
 
-    def _tag_subquery(self, subquery: QueryBuilder) -> None:
+    def _tag_subquery(self, subquery: QueryBuilder | _SetOperation) -> None:
         subquery.alias = "sq%d" % self._subquery_count
         self._subquery_count += 1
 
@@ -1679,7 +1679,9 @@ class QueryBuilder(Selectable, Term):
 
 
 class Joiner(Generic[QB]):
-    def __init__(self, query: QB, item: Table | QueryBuilder | AliasedQuery, how: JoinType, type_label: str) -> None:
+    def __init__(
+        self, query: QB, item: Table | QueryBuilder | AliasedQuery | _SetOperation, how: JoinType, type_label: str
+    ) -> None:
         self.query = query
         self.item = item
         self.how = how

@@ -701,6 +701,27 @@ class JoinBehaviorTests(unittest.TestCase):
             str(test_query),
         )
 
+    def test_join_query_with_setoperation_without_alias(self):
+        subquery = (
+            Query.from_(self.table_efg)
+            .select(self.table_efg.x)
+            .union(Query.from_(self.table_hij).select(self.table_hij.x))
+        )
+
+        test_query = (
+            Query.from_(self.table_abc).join(subquery).on(subquery.x == self.table_abc.id).select(self.table_abc.foo)
+        )
+
+        self.assertEqual(
+            'SELECT "abc"."foo" FROM "abc" '
+            'JOIN '
+            '((SELECT "x" FROM "efg") '
+            'UNION '
+            '(SELECT "x" FROM "hij")) "sq0" '
+            'ON "sq0"."x"="abc"."id"',
+            str(test_query),
+        )
+
 
 class NestedSetOperationTests(unittest.TestCase):
     query_cls = Query
