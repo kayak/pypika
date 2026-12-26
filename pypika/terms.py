@@ -1443,7 +1443,7 @@ class Case(Criterion):
 
     @builder
     def when(self, criterion: Any, term: Any) -> None:
-        self._cases.append((criterion, self.wrap_constant(term)))
+        self._cases = self._cases + [(criterion, self.wrap_constant(term))]
 
     @builder
     def replace_table(self, current_table: Table | None, new_table: Table | None) -> None:
