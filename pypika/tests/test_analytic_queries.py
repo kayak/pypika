@@ -706,3 +706,133 @@ class RankTests(unittest.TestCase):
             'ROW_NUMBER() OVER(PARTITION BY "foo" ORDER BY "date")>2',
             str(q),
         )
+
+
+class WindowFrameClauseTests(unittest.TestCase):
+    table_abc = Table("abc")
+
+    def test_rows_without_over_or_orderby(self):
+        cases = (
+            (
+                an.Sum(self.table_abc.fizz).rows(an.Preceding(1), an.CURRENT_ROW),
+                'SELECT SUM("fizz") OVER(ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) FROM "abc"',
+            ),
+            (
+                an.Max(self.table_abc.fizz).rows(an.Preceding()),
+                'SELECT MAX("fizz") OVER(ROWS UNBOUNDED PRECEDING) FROM "abc"',
+            ),
+        )
+        for expr, expected in cases:
+            with self.subTest(expected=expected):
+                self.assertEqual(expected, str(Query.from_(self.table_abc).select(expr)))
+
+    def test_range_without_over_or_orderby(self):
+        cases = (
+            (
+                an.Avg(self.table_abc.fizz).range(an.Preceding(), an.Following()),
+                'SELECT AVG("fizz") OVER(RANGE BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) FROM "abc"',
+            ),
+            (
+                an.Min(self.table_abc.fizz).range(an.CURRENT_ROW),
+                'SELECT MIN("fizz") OVER(RANGE CURRENT ROW) FROM "abc"',
+            ),
+        )
+        for expr, expected in cases:
+            with self.subTest(expected=expected):
+                self.assertEqual(expected, str(Query.from_(self.table_abc).select(expr)))
+
+    def test_empty_over_with_frame_omits_leading_space(self):
+        cases = (
+            (
+                an.Sum(self.table_abc.fizz).over().rows(an.Preceding(1), an.CURRENT_ROW),
+                'SELECT SUM("fizz") OVER(ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) FROM "abc"',
+            ),
+            (
+                an.Sum(self.table_abc.fizz).over().range(an.Preceding(), an.Following()),
+                'SELECT SUM("fizz") OVER(RANGE BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) FROM "abc"',
+            ),
+            (
+                an.Sum(self.table_abc.fizz).rows(an.Preceding(1), an.CURRENT_ROW).over(),
+                'SELECT SUM("fizz") OVER(ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) FROM "abc"',
+            ),
+        )
+        for expr, expected in cases:
+            with self.subTest(expected=expected):
+                self.assertEqual(expected, str(Query.from_(self.table_abc).select(expr)))
+
+    def test_frame_before_over_and_orderby(self):
+        expr = (
+            an.Sum(self.table_abc.fizz)
+            .rows(an.Preceding(1), an.CURRENT_ROW)
+            .over(self.table_abc.foo)
+            .orderby(self.table_abc.date)
+        )
+        q = Query.from_(self.table_abc).select(expr)
+        self.assertEqual(
+            'SELECT SUM("fizz") OVER(PARTITION BY "foo" ORDER BY "date" ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) '
+            'FROM "abc"',
+            str(q),
+        )
+
+    def test_frame_with_filter_ignore_nulls_alias_and_replace_table(self):
+        source = Table("ticks").as_("old")
+        target = Table("ticks").as_("new")
+
+        filtered = an.Sum(source.amount).filter(source.amount > 0).rows(an.Preceding(1), an.CURRENT_ROW).as_("rolling")
+        self.assertEqual(
+            'SELECT SUM("old"."amount") FILTER(WHERE "old"."amount">0) '
+            'OVER(ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) "rolling" FROM "ticks" "old"',
+            str(Query.from_(source).select(filtered)),
+        )
+        self.assertEqual(
+            'SELECT SUM("new"."amount") FILTER(WHERE "new"."amount">0) '
+            'OVER(ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) "rolling" FROM "ticks" "new"',
+            str(Query.from_(source).select(filtered).replace_table(source, target)),
+        )
+
+        first_val = an.FirstValue(self.table_abc.fizz).ignore_nulls().rows(an.Preceding(), an.Following()).as_("first")
+        self.assertEqual(
+            'SELECT FIRST_VALUE("fizz" IGNORE NULLS) OVER(ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) '
+            '"first" FROM "abc"',
+            str(Query.from_(self.table_abc).select(first_val)),
+        )
+
+    def test_frame_preserves_builder_immutability(self):
+        base = an.Sum(self.table_abc.fizz)
+        framed = base.rows(an.Preceding(1), an.CURRENT_ROW)
+        self.assertEqual('SELECT SUM("fizz") FROM "abc"', str(Query.from_(self.table_abc).select(base)))
+        self.assertEqual(
+            'SELECT SUM("fizz") OVER(ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) FROM "abc"',
+            str(Query.from_(self.table_abc).select(framed)),
+        )
+
+        empty_over = an.Sum(self.table_abc.fizz).over()
+        rows_branch = empty_over.rows(an.Preceding(1))
+        range_branch = empty_over.range(an.CURRENT_ROW)
+        self.assertEqual('SELECT SUM("fizz") OVER() FROM "abc"', str(Query.from_(self.table_abc).select(empty_over)))
+        self.assertEqual(
+            'SELECT SUM("fizz") OVER(ROWS 1 PRECEDING) FROM "abc"',
+            str(Query.from_(self.table_abc).select(rows_branch)),
+        )
+        self.assertEqual(
+            'SELECT SUM("fizz") OVER(RANGE CURRENT ROW) FROM "abc"',
+            str(Query.from_(self.table_abc).select(range_branch)),
+        )
+
+    def test_frame_only_window_executes_as_window_not_aggregate_in_sqlite(self):
+        ticks = Table("ticks")
+        rows_query = (
+            Query.from_(ticks)
+            .select(ticks.id, an.Sum(ticks.amount).rows(an.Preceding(1), an.CURRENT_ROW).as_("rolling"))
+            .orderby(ticks.id)
+        )
+        range_query = (
+            Query.from_(ticks)
+            .select(ticks.id, an.Sum(ticks.amount).range(an.Preceding(), an.Following()).as_("total"))
+            .orderby(ticks.id)
+        )
+        with closing(sqlite3.connect(":memory:")) as connection:
+            connection.execute("CREATE TABLE ticks (id INTEGER, amount INTEGER)")
+            connection.executemany("INSERT INTO ticks VALUES (?, ?)", [(1, 10), (2, 20), (3, 30)])
+            self.assertEqual([(1, 10), (2, 30), (3, 50)], connection.execute(str(rows_query)).fetchall())
+            self.assertEqual([(1, 60), (2, 60), (3, 60)], connection.execute(str(range_query)).fetchall())

@@ -1786,6 +1786,7 @@ class WindowFrameAnalyticFunction(AnalyticFunction):
         if self.frame or self.bound:
             raise AttributeError()
 
+        self._include_over = True
         self.frame = frame
         self.bound = (bound, and_bound) if and_bound else bound
 
@@ -1814,7 +1815,11 @@ class WindowFrameAnalyticFunction(AnalyticFunction):
         if not self.frame and not self.bound:
             return partition_sql
 
-        return "{over} {frame}".format(over=partition_sql, frame=self.get_frame_sql())
+        frame_sql = self.get_frame_sql()
+        if not partition_sql:
+            return frame_sql
+
+        return "{over} {frame}".format(over=partition_sql, frame=frame_sql)
 
 
 class IgnoreNullsAnalyticFunction(AnalyticFunction):
