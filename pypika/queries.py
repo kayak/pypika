@@ -1706,6 +1706,7 @@ class Joiner(Generic[QB]):
             constituent = Field(field, table=self.query._from[0]) == Field(field, table=self.item)
             criterion = constituent if criterion is None else criterion & constituent
 
+        assert criterion is not None
         self.query.do_join(JoinOn(self.item, self.how, criterion))
         return self.query
 
@@ -1757,7 +1758,7 @@ class Join:
 
 
 class JoinOn(Join):
-    def __init__(self, item: Term, how: JoinType, criteria: QueryBuilder, collate: str | None = None) -> None:
+    def __init__(self, item: Term, how: JoinType, criteria: Criterion, collate: str | None = None) -> None:
         super().__init__(item, how)
         self.criterion = criteria
         self.collate = collate
