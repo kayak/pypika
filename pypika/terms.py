@@ -330,9 +330,13 @@ class Term(Node):
         return ArithmeticExpression(Arithmetic.rshift, self.wrap_constant(other), self)
 
     def __eq__(self, other: Any) -> BasicCriterion:
+        if other is None:
+            return NullComparisonCriterion(self, is_null=True)
         return BasicCriterion(Equality.eq, self, self.wrap_constant(other))
 
     def __ne__(self, other: Any) -> BasicCriterion:
+        if other is None:
+            return NullComparisonCriterion(self, is_null=False)
         return BasicCriterion(Equality.ne, self, self.wrap_constant(other))
 
     def __gt__(self, other: Any) -> BasicCriterion:
@@ -712,7 +716,7 @@ class Criterion(Term):
 
         return crit
 
-    def get_sql(self) -> str:
+    def get_sql(self, **kwargs: Any) -> str:
         raise NotImplementedError()
 
 
@@ -1029,6 +1033,24 @@ class BasicCriterion(Criterion):
             comparator=self.comparator.value,
             left=self.left.get_sql(quote_char=quote_char, **kwargs),
             right=self.right.get_sql(quote_char=quote_char, **kwargs),
+        )
+        if with_alias:
+            return format_alias_sql(sql, self.alias, **kwargs)
+        return sql
+
+
+class NullComparisonCriterion(BasicCriterion):
+    """A criterion for SQL NULL equality semantics while preserving the requested comparator."""
+
+    def __init__(self, term: Term, is_null: bool) -> None:
+        super().__init__(Equality.eq if is_null else Equality.ne, term, NullValue())
+        self.is_null = is_null
+
+    def get_sql(self, quote_char: str | None = '"', with_alias: bool = False, **kwargs: Any) -> str:
+        kwargs["subcriterion"] = True
+        sql = "{term} IS {not_}NULL".format(
+            term=self.left.get_sql(quote_char=quote_char, with_alias=False, **kwargs),
+            not_="NOT " if not self.is_null else "",
         )
         if with_alias:
             return format_alias_sql(sql, self.alias, **kwargs)
