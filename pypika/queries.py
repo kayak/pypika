@@ -147,17 +147,29 @@ class Table(Selectable):
 
     def __init__(
         self,
-        name: str,
-        schema: Schema | str | None = None,
+        name: str | Table,
+        schema: Schema | str | list | tuple | None = None,
         alias: str | None = None,
         query_cls: type[Query] | None = None,
     ) -> None:
+        for_: Criterion | None = None
+        for_portion: PeriodCriterion | None = None
+        if isinstance(name, Table):
+            # A table such as ``Schema("s").t`` was passed as the name, so reuse it. Explicit arguments take precedence.
+            if schema is None:
+                schema = name._schema
+            if alias is None:
+                alias = name.alias
+            if query_cls is None:
+                query_cls = name._query_cls
+            for_, for_portion = name._for, name._for_portion
+            name = name._table_name
         super().__init__(alias)
-        self._table_name = name
-        self._schema = self._init_schema(schema)
-        self._query_cls = query_cls or Query
-        self._for = None
-        self._for_portion = None
+        self._table_name: str = name
+        self._schema: str | list | tuple | Schema | None = self._init_schema(schema)
+        self._query_cls: type[Query] = query_cls or Query
+        self._for: Criterion | None = for_
+        self._for_portion: PeriodCriterion | None = for_portion
         if not issubclass(self._query_cls, Query):
             raise TypeError("Expected 'query_cls' to be subclass of Query")
 
