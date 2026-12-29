@@ -12,6 +12,7 @@ from pypika import (
     Criterion,
     EmptyCriterion,
     Field,
+    NumericParameter,
     Query,
     Table,
     functions as fn,
@@ -1010,6 +1011,28 @@ class CriterionOperationsTests(unittest.TestCase):
 
 
 class AnyTests(unittest.TestCase):
+    def test_large_disjunction_in_where(self):
+        table = Table("items")
+        keys = range(1, 3001, 2)
+        condition = Criterion.any([table.id == key for key in keys])
+        query = Query.from_(table).select("*").where(condition).where(table.active == 1)
+
+        expected = " OR ".join(f'"id"={key}' for key in keys)
+        self.assertEqual(f'SELECT * FROM "items" WHERE ({expected}) AND "active"=1', query.get_sql())
+
+    def test_nested_conditions_preserve_grouping_and_parameter_order(self):
+        t = Table("flags").as_("f")
+        condition = Criterion.any(
+            [(t.a == 5) & (t.b == 1), EmptyCriterion(), t.c == 3, t.d == 7, (t.e == 2) ^ (t.f == 4)]
+        )
+        parameter = NumericParameter()
+
+        self.assertEqual(
+            'NOT (("f"."a"=:1 AND "f"."b"=:2) OR "f"."c"=:3 OR "f"."d"=:4 OR ("f"."e"=:5 XOR "f"."f"=:6))',
+            (~condition).get_sql(parameter=parameter, quote_char='"'),
+        )
+        self.assertEqual([5, 1, 3, 7, 2, 4], parameter.get_parameters())
+
     def test_zero_args_returns_empty_criterion(self):
         crit = Criterion.any()
         self.assertIsInstance(crit, EmptyCriterion)
@@ -1092,6 +1115,16 @@ class EmptyCriterionTests(unittest.TestCase):
 
 
 class AllTests(unittest.TestCase):
+    def test_large_conjunction_with_aggregates_and_table_replacement(self):
+        source = Table("items")
+        target = source.as_("i")
+        condition = Criterion.all(fn.Sum(source.amount) > n for n in range(1500))
+        replaced = condition.replace_table(source, target)
+
+        self.assertTrue(replaced.is_aggregate)
+        self.assertEqual(" AND ".join(f'SUM("i"."amount")>{n}' for n in range(1500)), str(replaced))
+        self.assertEqual({source}, condition.tables_)
+
     def test_zero_args_returns_empty_criterion(self):
         crit = Criterion.all()
         self.assertIsInstance(crit, EmptyCriterion)
