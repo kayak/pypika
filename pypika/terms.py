@@ -1112,6 +1112,7 @@ class ExistsCriterion(Criterion):
             container=self.container.get_sql(**kwargs), not_='NOT ' if self._is_negated else ''
         )
 
+    @builder
     def negate(self) -> Self:
         self._is_negated = True
         return self

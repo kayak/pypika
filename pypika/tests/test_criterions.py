@@ -791,6 +791,20 @@ class ExistsCriterionTests(unittest.TestCase):
             'SELECT "t1"."field1" FROM "def" "t1" WHERE NOT EXISTS (SELECT "t2"."field2" FROM "abc" "t2")', str(q1)
         )
 
+    def test_negating_exists_keeps_the_original_query(self):
+        condition = ExistsCriterion(self.q2)
+        table = Table("def", alias="t1")
+        base = QueryBuilder().from_(table).select(table.field1)
+        matching = base.where(condition)
+        missing = base.where(condition.negate())
+
+        self.assertEqual(
+            'SELECT "t1"."field1" FROM "def" "t1" WHERE EXISTS (SELECT "t2"."field2" FROM "abc" "t2")', str(matching)
+        )
+        self.assertEqual(
+            'SELECT "t1"."field1" FROM "def" "t1" WHERE NOT EXISTS (SELECT "t2"."field2" FROM "abc" "t2")', str(missing)
+        )
+
     def test_exists_with_double_quotes(self):
         t3 = Table('abc"', alias='t3"')
         q3 = QueryBuilder().from_(t3).select(t3.field2)
