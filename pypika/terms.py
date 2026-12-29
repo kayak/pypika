@@ -999,14 +999,36 @@ class BasicCriterion(Criterion):
         self.left = left
         self.right = right
 
+    def _left_chain(self) -> Iterator[BasicCriterion]:
+        # any() and all() build left-deep trees. Stop at a different operator
+        # or a subclass so that grouped and custom expressions render themselves.
+        node: BasicCriterion = self
+        yield node
+        if type(self) is ComplexCriterion:
+            while type(node.left) is ComplexCriterion and node.left.comparator is self.comparator:
+                node = node.left
+                yield node
+
+    def _terms(self) -> Iterator[Term]:
+        chain = list(self._left_chain())
+        yield chain[-1].left
+        for node in reversed(chain):
+            yield node.right
+
     def nodes_(self) -> Iterator[NodeT]:
-        yield self
-        yield from self.right.nodes_()
-        yield from self.left.nodes_()
+        for node in self._left_chain():
+            yield node
+            yield from node.right.nodes_()
+        yield from node.left.nodes_()
 
     @property
     def is_aggregate(self) -> bool | None:
-        return resolve_is_aggregate([term.is_aggregate for term in [self.left, self.right]])
+        return resolve_is_aggregate([term.is_aggregate for term in self._terms()])
+
+    @builder
+    def _with_terms(self, left: Term, right: Term) -> None:
+        self.left = left
+        self.right = right
 
     @builder
     def replace_table(self, current_table: Table | None, new_table: Table | None) -> None:
@@ -1020,7 +1042,10 @@ class BasicCriterion(Criterion):
         :return:
             A copy of the criterion with the tables replaced.
         """
-        self.left = self.left.replace_table(current_table, new_table)
+        chain = list(self._left_chain())
+        self.left = chain[-1].left.replace_table(current_table, new_table)
+        for node in reversed(chain[1:]):
+            self.left = node._with_terms(self.left, node.right.replace_table(current_table, new_table))
         self.right = self.right.replace_table(current_table, new_table)
 
     def get_sql(self, quote_char: str = '"', with_alias: bool = False, **kwargs: Any) -> str:
@@ -1279,11 +1304,10 @@ class NotNullCriterion(NullCriterion):
 
 class ComplexCriterion(BasicCriterion):
     def get_sql(self, subcriterion: bool = False, **kwargs: Any) -> str:
-        sql = "{left} {comparator} {right}".format(
-            comparator=self.comparator.value,
-            left=self.left.get_sql(subcriterion=self.needs_brackets(self.left), **kwargs),
-            right=self.right.get_sql(subcriterion=self.needs_brackets(self.right), **kwargs),
-        )
+        parts = []
+        for term in self._terms():
+            parts.append(term.get_sql(subcriterion=self.needs_brackets(term), **kwargs))
+        sql = f" {self.comparator.value} ".join(parts)
 
         if subcriterion:
             return "({criterion})".format(criterion=sql)
