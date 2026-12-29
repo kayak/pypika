@@ -615,13 +615,10 @@ class _SetOperation(Selectable, Term):
         self._wrapper_cls = wrapper_cls
 
     @builder
-    def orderby(self, *fields: Field, **kwargs: Any) -> None:
+    def orderby(self, *fields: Field | str, **kwargs: Any) -> None:
         for field in fields:
-            field = (
-                Field(field, table=self.base_query._from[0])
-                if isinstance(field, str)
-                else self.base_query.wrap_constant(field)
-            )
+            # A name here refers to the combined result, not a table in the first SELECT.
+            field = Field(field) if isinstance(field, str) else self.base_query.wrap_constant(field)
 
             self._orderbys.append((field, kwargs.get("order")))
 

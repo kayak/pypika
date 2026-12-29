@@ -9,6 +9,7 @@ from pypika import (
     JoinException,
     JoinType,
     MySQLQuery,
+    Order,
     PostgreSQLQuery,
     Query,
     SetOperationException,
@@ -18,6 +19,7 @@ from pypika import (
 from pypika import (
     functions as fn,
 )
+from pypika.terms import ValueWrapper
 
 __author__ = "Timothy Heys"
 __email__ = "theys@kayak.com"
@@ -962,6 +964,25 @@ class UnionTests(unittest.TestCase):
             '(SELECT "baz" FROM "hij") UNION ALL '
             '(SELECT "faz" FROM "lmn")',
             str(query1.union_all(query2).union_all(query3).union_all(query4)),
+        )
+
+    def test_union_orders_by_output_name_not_first_table_alias(self):
+        source = self.table1.as_("src")
+        left = Query.from_(source).select(source.foo.as_("score"))
+        right = Query.from_(self.table2).select(self.table2.bar)
+
+        self.assertEqual(
+            '(SELECT "src"."foo" "score" FROM "abc" "src") UNION ALL (SELECT "bar" FROM "efg") ORDER BY "score" DESC',
+            str(left.union_all(right).orderby("score", order=Order.desc)),
+        )
+
+    def test_union_orders_by_output_name_without_from(self):
+        left = Query.select(ValueWrapper(2).as_("score"))
+        right = Query.select(1)
+
+        self.assertEqual(
+            '(SELECT 2 "score") UNION (SELECT 1) ORDER BY "score"',
+            str(left.union(right).orderby("score")),
         )
 
     def test_union_with_order_by(self):
