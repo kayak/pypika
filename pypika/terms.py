@@ -736,6 +736,11 @@ class EmptyCriterion(Criterion):
         return self
 
 
+def is_same_table(table: Selectable | None, other: Selectable | None) -> bool:
+    # A set operation is also a term, so comparing it with == creates a criterion, which is always true.
+    return table is other or (table == other) is True
+
+
 class Field(Criterion, JSON):
     def __init__(self, name: str, alias: str | None = None, table: str | Selectable | None = None) -> None:
         super().__init__(alias=alias)
@@ -764,7 +769,7 @@ class Field(Criterion, JSON):
         :return:
             A copy of the field with the tables replaced.
         """
-        if self.table == current_table:
+        if is_same_table(self.table, current_table):
             self.table = new_table
 
     def get_sql(self, **kwargs: Any) -> str:

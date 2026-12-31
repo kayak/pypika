@@ -22,6 +22,7 @@ from pypika.terms import (
     Tuple,
     ValueWrapper,
     _StarWithExclusions,
+    is_same_table,
 )
 from pypika.utils import (
     JoinException,
@@ -87,6 +88,22 @@ class AliasedQuery(Selectable):
         if self.query is None:
             return self.name
         return self.query.get_sql(**kwargs)
+
+    @builder
+    def replace_table(self, current_table: Table | None, new_table: Table | None) -> None:
+        """
+        Replaces all occurrences of the specified table with the new table. Useful when reusing fields across
+        queries.
+
+        :param current_table:
+            The table instance to be replaced.
+        :param new_table:
+            The table instance to replace with.
+        :return:
+            A copy of the aliased query with the tables replaced.
+        """
+        if self.query is not None:
+            self.query = _replace_table_in(self.query, current_table, new_table)
 
     def __eq__(self, other: AliasedQuery) -> bool:
         return isinstance(other, AliasedQuery) and self.name == other.name
@@ -587,6 +604,17 @@ class Query:
         return make_tables(*names, **kwargs)
 
 
+def _replace_table_in(item: Selectable, current_table: Table | None, new_table: Table | None) -> Selectable | None:
+    """
+    Replaces the table in an item of a FROM, JOIN or WITH clause: the item itself, or the tables inside of a query.
+    """
+    if is_same_table(item, current_table):
+        return new_table
+    if isinstance(item, (AliasedQuery, QueryBuilder, _SetOperation)):
+        return item.replace_table(current_table, new_table)
+    return item
+
+
 class _SetOperation(Selectable, Term):
     """
     A Query class wrapper for a all set operations, Union DISTINCT or ALL, Intersect, Except or Minus
@@ -652,6 +680,28 @@ class _SetOperation(Selectable, Term):
     @builder
     def minus(self, other: Selectable) -> None:
         self._set_operation.append((SetOperation.minus, other))
+
+    @builder
+    def replace_table(self, current_table: Table | None, new_table: Table | None) -> None:
+        """
+        Replaces all occurrences of the specified table with the new table. Useful when reusing fields across
+        queries.
+
+        :param current_table:
+            The table instance to be replaced.
+        :param new_table:
+            The table instance to replace with.
+        :return:
+            A copy of the set operation with the tables replaced.
+        """
+        self.base_query = self.base_query.replace_table(current_table, new_table)
+        self._set_operation = [
+            (set_operation, query.replace_table(current_table, new_table))
+            for set_operation, query in self._set_operation
+        ]
+        self._orderbys = [
+            (orderby[0].replace_table(current_table, new_table), *orderby[1:]) for orderby in self._orderbys
+        ]
 
     def __add__(self, other: Selectable) -> _SetOperation:
         return self.union(other)
@@ -877,7 +927,7 @@ class QueryBuilder(Selectable, Term):
         :return:
             A copy of the query with the tables replaced.
         """
-        self._from = [new_table if table == current_table else table for table in self._from]
+        self._from = [_replace_table_in(table, current_table, new_table) for table in self._from]
         self._insert_table = new_table if self._insert_table == current_table else self._insert_table
         self._update_table = new_table if self._update_table == current_table else self._update_table
 
@@ -1753,7 +1803,7 @@ class Join:
         :return:
             A copy of the join with the tables replaced.
         """
-        self.item = self.item.replace_table(current_table, new_table)
+        self.item = _replace_table_in(self.item, current_table, new_table)
 
 
 class JoinOn(Join):
@@ -1795,7 +1845,7 @@ class JoinOn(Join):
         :return:
             A copy of the join with the tables replaced.
         """
-        self.item = new_table if self.item == current_table else self.item
+        self.item = _replace_table_in(self.item, current_table, new_table)
         self.criterion = self.criterion.replace_table(current_table, new_table)
 
 
@@ -1827,7 +1877,7 @@ class JoinUsing(Join):
         :return:
             A copy of the join with the tables replaced.
         """
-        self.item = new_table if self.item == current_table else self.item
+        self.item = _replace_table_in(self.item, current_table, new_table)
         self.fields = [field.replace_table(current_table, new_table) for field in self.fields]
 
 
