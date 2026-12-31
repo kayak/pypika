@@ -1,6 +1,6 @@
 import unittest
 
-from pypika import Case, Field, Query, Tables, Tuple, functions
+from pypika import AliasedQuery, Case, Field, Query, Tables, Tuple, functions
 from pypika.dialects import (
     ClickHouseQuery,
     ClickHouseQueryBuilder,
@@ -150,6 +150,75 @@ class QueryTablesTests(unittest.TestCase):
             'SELECT "cost","revenue" FROM "b" WHERE (1,2)=("cost","revenue")',
             str(query),
         )
+
+    def test_replace_table_in_set_operation(self):
+        query_a, query_b = (Query.from_(table).select(table.foo) for table in (self.table_a, self.table_b))
+        query = query_a.union(query_b).intersect(query_a).orderby(self.table_a.foo)
+        new_query = query.replace_table(self.table_a, self.table_c)
+
+        self.assertEqual(
+            '(SELECT "foo" FROM "c") UNION (SELECT "foo" FROM "b") INTERSECT (SELECT "foo" FROM "c") ORDER BY "foo"',
+            str(new_query),
+        )
+        self.assertEqual(
+            '(SELECT "foo" FROM "a") UNION (SELECT "foo" FROM "b") INTERSECT (SELECT "foo" FROM "a") ORDER BY "foo"',
+            str(query),
+        )
+
+    def test_replace_table_in_from_subquery(self):
+        subquery = Query.from_(self.table_a).select(self.table_a.foo)
+        query = Query.from_(subquery).select(subquery.foo)
+        query = query.replace_table(self.table_a, self.table_b)
+
+        self.assertEqual('SELECT "sq0"."foo" FROM (SELECT "foo" FROM "b") "sq0"', str(query))
+
+    def test_replace_table_in_from_set_operation(self):
+        query_a, query_b = (Query.from_(table).select(table.foo) for table in (self.table_a, self.table_b))
+        query = Query.from_(query_a.union(query_b)).select("foo")
+
+        self.assertEqual(
+            str(Query.from_(Query.from_(self.table_c).select("foo").union(query_b)).select("foo")),
+            str(query.replace_table(self.table_a, self.table_c)),
+        )
+        self.assertEqual(str(query), str(query.replace_table(self.table_c, self.table_d)))
+
+    def test_replace_table_in_joined_subquery(self):
+        subquery = Query.from_(self.table_a).select(self.table_a.foo).as_("sub")
+        select = Query.from_(self.table_b).select(self.table_b.foo)
+        joined = 'SELECT "b"."foo" FROM "b" {} (SELECT "foo" FROM "c") "sub"{}'
+
+        for query, expected in (
+            (select.join(subquery).on(self.table_b.foo == subquery.foo), ("JOIN", ' ON "b"."foo"="sub"."foo"')),
+            (select.join(subquery).using("foo"), ("JOIN", ' USING ("foo")')),
+            (select.join(subquery).cross(), ("CROSS JOIN", "")),
+        ):
+            with self.subTest(expected):
+                query = query.replace_table(self.table_a, self.table_c)
+
+                self.assertEqual(joined.format(*expected), str(query))
+
+    def test_replace_table_keeps_fields_of_set_operation(self):
+        query_a, query_b = (Query.from_(table).select(table.foo) for table in (self.table_a, self.table_b))
+        union = query_a.union(query_b).as_("u")
+        query = Query.from_(self.table_c).join(union).on(self.table_c.foo == union.foo).select(union.foo)
+        query = query.replace_table(self.table_c, self.table_d)
+
+        self.assertEqual("u", query._joins[0].item.alias)
+        self.assertIn('SELECT "u"."foo" FROM "d" JOIN ', str(query))
+        self.assertTrue(str(query).endswith(' ON "d"."foo"="u"."foo"'), str(query))
+
+    def test_replace_cross_joined_table(self):
+        query = Query.from_(self.table_a).join(self.table_b).cross().select(self.table_a.foo)
+        query = query.replace_table(self.table_b, self.table_c)
+
+        self.assertEqual('SELECT "a"."foo" FROM "a" CROSS JOIN "c"', str(query))
+
+    def test_replace_table_in_with_query(self):
+        subquery = Query.from_(self.table_a).select(self.table_a.foo)
+        query = Query.with_(subquery, "sub").from_(AliasedQuery("sub")).select("foo")
+        query = query.replace_table(self.table_a, self.table_b)
+
+        self.assertEqual('WITH sub AS (SELECT "foo" FROM "b") SELECT "sub"."foo" FROM sub', str(query))
 
     def test_is_joined(self):
         q = Query.from_(self.table_a).join(self.table_b).on(self.table_a.foo == self.table_b.boo)
