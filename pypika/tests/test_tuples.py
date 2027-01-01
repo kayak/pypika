@@ -4,6 +4,7 @@ from pypika import (
     Array,
     Bracket,
     PostgreSQLQuery,
+    PrestoQuery,
     Query,
     Table,
     Tables,
@@ -130,6 +131,14 @@ class ArrayTests(unittest.TestCase):
         query = Query.from_(self.table_abc).select(Array(1, "a", ["b", 2, 3]))
 
         self.assertEqual("SELECT [1,'a',['b',2,3]] FROM \"abc\"", str(query))
+
+    def test_empty_presto_array(self):
+        self.assertEqual("SELECT ARRAY[]", str(PrestoQuery.select(Array())))
+
+    def test_nested_presto_array_with_alias(self):
+        query = PrestoQuery.select(Array(Array(1, 2), Array()).as_("items"))
+
+        self.assertEqual('SELECT ARRAY[ARRAY[1,2],ARRAY[]] "items"', str(query))
 
     def test_empty_psql_array(self):
         query = PostgreSQLQuery.from_(self.table_abc).select(Array())

@@ -13,6 +13,8 @@ from pypika.dialects import (
     OracleQueryBuilder,
     PostgreSQLQuery,
     PostgreSQLQueryBuilder,
+    PrestoQuery,
+    PrestoQueryBuilder,
     RedshiftQuery,
     RedShiftQueryBuilder,
     SnowflakeQuery,
@@ -195,6 +197,9 @@ class QueryBuilderTests(unittest.TestCase):
 
         with self.subTest('ClickHouseQueryBuilder'):
             self.assertEqual(ClickHouseQuery, ClickHouseQueryBuilder.QUERY_CLS)
+
+        with self.subTest('PrestoQueryBuilder'):
+            self.assertEqual(PrestoQuery, PrestoQueryBuilder.QUERY_CLS)
 
         with self.subTest('RedShiftQueryBuilder'):
             self.assertEqual(RedshiftQuery, RedShiftQueryBuilder.QUERY_CLS)

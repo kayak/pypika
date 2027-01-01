@@ -704,6 +704,18 @@ class PostgreSQLQueryBuilder(QueryBuilder):
         return querystring
 
 
+class PrestoQuery(Query):
+    """Build Presto queries using ARRAY constructors for array literals."""
+
+    @classmethod
+    def _builder(cls, **kwargs: Any) -> PrestoQueryBuilder:
+        return PrestoQueryBuilder(dialect=Dialects.PRESTO, **kwargs)
+
+
+class PrestoQueryBuilder(QueryBuilder):
+    QUERY_CLS = PrestoQuery
+
+
 class RedshiftQuery(Query):
     """
     Defines a query class for use with Amazon Redshift.

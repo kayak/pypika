@@ -912,6 +912,8 @@ class Array(Tuple):
         sql = "[{}]".format(values)
         if dialect in (Dialects.POSTGRESQL, Dialects.REDSHIFT):
             sql = "ARRAY[{}]".format(values) if len(values) > 0 else "'{}'"
+        elif dialect == Dialects.PRESTO:
+            sql = "ARRAY" + sql
 
         return format_alias_sql(sql, self.alias, **kwargs)
 
