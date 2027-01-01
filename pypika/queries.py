@@ -705,6 +705,9 @@ class _SetOperation(Selectable, Term):
 
         if self._limit is not None:
             querystring += self._limit_sql()
+        elif kwargs["dialect"] is Dialects.SQLLITE and self._offset:
+            # SQLite requires LIMIT before OFFSET, including for compound queries.
+            querystring += " LIMIT -1"
 
         if self._offset:
             querystring += self._offset_sql()
