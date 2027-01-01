@@ -148,6 +148,7 @@ class Dialects(Enum):
     MSSQL = "mssql"
     MYSQL = "mysql"
     POSTGRESQL = "postgresql"
+    PRESTO = "presto"
     REDSHIFT = "redshift"
     SQLLITE = "sqllite"
     SNOWFLAKE = "snowflake"

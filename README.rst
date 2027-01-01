@@ -1774,6 +1774,19 @@ the platform-specific Query classes can be used.
 You can use these query classes as a drop in replacement for the default ``Query`` class shown in the other examples.
 
 
+For Presto, use ``PrestoQuery`` to render both empty and non-empty arrays with the ``ARRAY`` constructor.
+
+.. code-block:: python
+
+    from pypika import Array, PrestoQuery
+
+    q = PrestoQuery.select(Array(), Array(1, 2))
+
+.. code-block:: sql
+
+    SELECT ARRAY[],ARRAY[1,2]
+
+
 ClickHouse-Specific Features
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
