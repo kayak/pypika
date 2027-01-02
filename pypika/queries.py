@@ -1701,9 +1701,14 @@ class Joiner(Generic[QB]):
                 "Parameter 'fields' is required for a " "{type} JOIN but was not supplied.".format(type=self.type_label)
             )
 
+        if self.query._update_table and not self.query._from:
+            base_table = self.query._update_table
+        else:
+            base_table = self.query._from[0]
+
         criterion = None
         for field in fields:
-            constituent = Field(field, table=self.query._from[0]) == Field(field, table=self.item)
+            constituent = Field(field, table=base_table) == Field(field, table=self.item)
             criterion = constituent if criterion is None else criterion & constituent
 
         self.query.do_join(JoinOn(self.item, self.how, criterion))

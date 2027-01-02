@@ -613,7 +613,7 @@ Example of a join using `ON`
     SELECT "history".* FROM "history" JOIN "customers" ON "history"."customer_id"="customers"."id" WHERE "customers"."id"=5
 
 As a shortcut, the ``Query.join().on_field()`` function is provided for joining the (first) table in the ``FROM`` clause
-with the joined table when the field name(s) are the same in both tables.
+(or, in an ``UPDATE`` with no ``FROM`` clause, the updated table) with the joined table when the field name(s) are the same in both tables.
 
 Example of a join using `ON`
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~

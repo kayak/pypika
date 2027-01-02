@@ -1094,6 +1094,29 @@ class UpdateQueryJoinTests(unittest.TestCase):
             str(q),
         )
 
+    def test_join_table_on_field_on_update_query(self):
+        a, b = Tables("a", "b")
+
+        q = Query.update(a).join(b).on_field("id", "k").set(a.x, b.x)
+        self.assertEqual('UPDATE "a" JOIN "b" ON "a"."id"="b"."id" AND "a"."k"="b"."k" SET "x"="b"."x"', str(q))
+
+        q = MySQLQuery.update(a).join(b).on_field("id").set(a.x, b.x)
+        self.assertEqual('UPDATE `a` JOIN `b` ON `a`.`id`=`b`.`id` SET `a`.`x`=`b`.`x`', str(q))
+
+    def test_join_multiple_tables_on_field_on_update_query(self):
+        a, b, c = Tables("a", "b", "c")
+        q = Query.update(a).join(b).on_field("id").left_join(c).on_field("k").set(a.x, c.x)
+
+        self.assertEqual(
+            'UPDATE "a" JOIN "b" ON "a"."id"="b"."id" LEFT JOIN "c" ON "a"."k"="c"."k" SET "x"="c"."x"', str(q)
+        )
+
+    def test_join_table_on_field_on_update_query_prefers_from_table(self):
+        a, b, c = Tables("a", "b", "c")
+        q = Query.update(a).from_(b).join(c).on_field("id").set(a.x, c.x)
+
+        self.assertIn('JOIN "c" ON "b"."id"="c"."id"', str(q))
+
 
 class IntersectTests(unittest.TestCase):
     table1, table2 = Tables("abc", "efg")
